@@ -36,7 +36,7 @@ hedgerow_map_nrw.dat - Nordrhein-Westfalen
   Source : Land NRW (Landwirtschaftskammer NRW), Landschaftselemente in NRW
   Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
            https://www.govdata.de/dl-de/by-2-0
-  Dataset: https://ckan.open.nrw.de/dataset/landschaftselemente-in-nrw-geo-nrw
+  Dataset: https://registry.gdi-de.org/id/de.nw/58e29eac-1ba0-4044-ab8d-f95d52fe220c
   Retrieved: 2026-11-07   The data has been changed (see above).
 
 hedgerow_map_by.dat - Bayern
@@ -47,8 +47,9 @@ hedgerow_map_by.dat - Bayern
   Retrieved: 2026-11-07
 
 hedgerow_map_bb.dat - Brandenburg
-  Source : (c) Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz
-           (Brandenburg), InVeKoS Landschaftselemente BB
+  Source : (c)MLEUV, dl-de/by-2-0, Daten veraendert
+           (Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz
+           Brandenburg), InVeKoS Landschaftselemente BB
   Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
            https://www.govdata.de/dl-de/by-2-0
   Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba
@@ -140,9 +141,9 @@ hedgerow_map_nl.dat
            (tree rows 'bomenrij', hedges 'heg, haag', single trees 'boom')
   Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
   Dataset: https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-brt-topnl
-  Source : Basisregistratie Grootschalige Topografie (BGT), begroeidterreindeel 'houtwal'
-  Licence: CC0 1.0 (no attribution required, given anyway)
-           https://creativecommons.org/publicdomain/zero/1.0/
+  Source : Kadaster, Basisregistratie Grootschalige Topografie (BGT), begroeidterreindeel 'houtwal'
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/2cb4769c-b56e-48fa-8685-c48f61b9a319
   Service: https://api.pdok.nl/lv/bgt/ogc/v1 (bulk export), only current objects
   Retrieved: 2026-12-12   Changes: wooded banks simplified to 1 m.
 
