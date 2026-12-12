@@ -1,6 +1,6 @@
 <#
   XP12 Forest Tweak  -  Windows
-  Version 1.6.1 (2026-11-13)   https://github.com/E11i0t09/xp12-forest-tweak
+  Version 1.7.0 (2026-12-11)   https://github.com/E11i0t09/xp12-forest-tweak
 
   Denser forests and optionally smaller trees for X-Plane 12 - for vanilla X-Plane,
   simHeaven X-World and Global Forests v2 (one tool for all; if Global Forests v2 is
@@ -27,9 +27,9 @@
   - Every original line is logged in <X-Plane>\ForestDensityTweak\backup.log
     (shared with the macOS/Linux version and all earlier versions), so "Restore original"
     puts back the exact original values and nothing is ever scaled twice.
-  - Optional, with simHeaven X-World (free) or X-WORLD Pro: hedges "original", "green hedges"
-    (green hedges about 4-5 m high, all four seasons) or "green hedges + hedgebanks (Knicks)" (in northern
-    Germany and Denmark the Knick look: mixed bushes with single tall trees, elsewhere green hedges).
+  - Optional: hedges and Knicks (hedges about 4-5 m high, all four seasons; in northern Germany and
+    Denmark the Knick look: mixed bushes with single tall trees). From the official hedge maps also
+    without simHeaven (1.7); with simHeaven X-World (free) or X-WORLD Pro also its OpenStreetMap hedges.
     Free X-World: the hedge files of its Vegetation Library are changed (originals logged in
     ForestDensityTweak\hedges.log). X-WORLD Pro draws hedges as walls, which can not be changed
     through a library, so the tool rebuilds them as hedges in the countries you choose.
@@ -50,7 +50,7 @@
 #>
 
 $ErrorActionPreference = 'Stop'
-$Version    = '1.6.1'
+$Version    = '1.7.0'
 $TestedXP   = '12.4'          # X-Plane version the tool was tested with
 $Repo       = 'E11i0t09/xp12-forest-tweak'
 $Threshold  = 3.1             # files with a smaller tree spacing are grass/shrubs/hedges -> kept
@@ -161,6 +161,33 @@ public static class FdtMesh14 {
     public static string Sha256(byte[] data) { using (var s = SHA256.Create()) return Hex(s.ComputeHash(data)); }
     public static string Sha256Gz(string path) {
         using (var fs = File.OpenRead(path)) using (var gz = new GZipStream(fs, CompressionMode.Decompress)) using (var s = SHA256.Create()) return Hex(s.ComputeHash(gz));
+    }    // 1.7: a batch of forest files on several cores at once - scaled meshes, SHA-256 and gzip backup of the
+    // original per file; returns @(mids, shas). Logging and swapping stay one after the other in PowerShell.
+    public static object[] Meshes(byte[][] data, int[] head, int[] tail, string[][] names, double[] f, string[] bak, int deg) {
+        int n = data.Length; byte[][] mids = new byte[n][]; string[] shas = new string[n]; Exception err = null;
+        System.Threading.Tasks.Parallel.For(0, n, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, deg) }, i => {
+            try {
+                mids[i] = ScaleMeshes(data[i], head[i], tail[i], names[i], f[i]);
+                shas[i] = Sha256(data[i]);
+                Gzip(data[i], bak[i]);
+            } catch (Exception e) { err = e; }
+        });
+        if (err != null) throw err;
+        return new object[] { mids, shas };
+    }
+    // 1.7: originals of a batch of forest files from their backups, on several cores at once; null where the
+    // backup is missing, unreadable or does not match its checksum (expected = "" means: no checksum logged)
+    public static byte[][] Unzip(string[] paths, string[] sha, int deg) {
+        int n = paths.Length; byte[][] outp = new byte[n][];
+        System.Threading.Tasks.Parallel.For(0, n, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, deg) }, i => {
+            try {
+                if (!File.Exists(paths[i])) return;
+                byte[] d = Gunzip(paths[i]);
+                if (!string.IsNullOrEmpty(sha[i]) && Sha256(d) != sha[i]) return;
+                outp[i] = d;
+            } catch { outp[i] = null; }
+        });
+        return outp;
     }
 }
 "@
@@ -177,7 +204,29 @@ Add-Type @kmArgs -TypeDefinition @"
 using System; using System.IO; using System.IO.Compression; using System.Collections.Generic; using System.Text; using System.Security.Cryptography;
 // Hedge overlay: official hedge maps + simHeaven hedges/tree rows -> X-Plane DSF tiles.
 // Same algorithm as the macOS/Linux version (step by step, same results byte for byte).
+public class FdtTileJob { public int S, W; public string Kind, P1, P2, Path, VHedge; public bool Knick; public int Map, Kept; public volatile bool Done; public string Err; }
 public static class FdtHedgeMap {
+    // 1.7: hedge tiles built and written on several cores in the background; PowerShell watches the Done flags
+    public static volatile bool Cancel;
+    // 1.7: single trees and tree areas in towns (Trees Outside Woodland, codes 8 and 9) only when this is set
+    public static bool Towns;
+    public static System.Threading.Tasks.Task Tiles(FdtTileJob[] jobs, int deg, string agent, string vRow) {
+        Cancel = false;
+        return System.Threading.Tasks.Task.Factory.StartNew(() => {
+            System.Threading.Tasks.Parallel.ForEach(jobs, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, deg) }, (j, st) => {
+                if (Cancel) { st.Stop(); return; }
+                try {
+                    int m, k;
+                    byte[] b = BuildTileC(j.S, j.W, j.Kind, j.P1, j.P2, j.Knick, agent, j.VHedge, vRow, out m, out k);
+                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(j.Path));
+                    string tmp = j.Path + ".fdt_tmp";
+                    File.WriteAllBytes(tmp, b);
+                    if (File.Exists(j.Path)) File.Replace(tmp, j.Path, null); else File.Move(tmp, j.Path);
+                    j.Map = m; j.Kept = k; j.Done = true;
+                } catch (Exception e) { j.Err = e.Message; Cancel = true; st.Stop(); }
+            });
+        }, System.Threading.Tasks.TaskCreationOptions.LongRunning);
+    }
     public const double GrsA = 6378137.0, GrsF = 1 / 298.257222101, K0 = 0.9996;
     public static readonly double Deg = 180.0 / Math.PI;
     static double UA; static double[] Beta, Delta;
@@ -199,24 +248,26 @@ public static class FdtHedgeMap {
         public double Next() { unchecked { s = s * 1664525u + 1013904223u; } return s / 4294967296.0; } }
 
     // codes: lines 0 HW (Knick/hedge), 1 HF (field hedge), 2 HR (tree row), 3 HA (avenue); areas 4 AH (hedge), 5 AR (tree row), 6 AC (copse)
+    // 1.7: single trees (one point each) 7 TP (countryside), 8 TT (town); area 9 AT (trees in town)
     public class Rec { public int Code; public int[] Ints; public Rec(int c, int[] i) { Code = c; Ints = i; } }
     public static Dictionary<long, List<Rec>> Data = new Dictionary<long, List<Rec>>();
     public static long TileKey(int s, int w) { return ((long)(s + 1000) << 16) + (long)(w + 1000); }
     static int Varint(byte[] b, ref int o) { int v = 0, sh = 0; while (true) { int c = b[o++]; v |= (c & 0x7F) << sh; if ((c & 0x80) == 0) return v; sh += 7; } }
 
-    // hedge map shipped with the tool: gzip, "XFTHMAP1", line count, point count, then per line:
-    // code, point count, zigzag varint deltas of easting/northing in 0.1 m (EPSG 4647)
-    public static void ReadMap(string path) {
-        byte[] b;
-        using (FileStream fs = File.OpenRead(path)) using (GZipStream gz = new GZipStream(fs, CompressionMode.Decompress)) using (MemoryStream ms = new MemoryStream()) { gz.CopyTo(ms); b = ms.ToArray(); }
-        if (Encoding.ASCII.GetString(b, 0, 8) != "XFTHMAP1") throw new Exception("hedge map: unknown file format: " + Path.GetFileName(path));
-        int nl = BitConverter.ToInt32(b, 8), o = 16;
+    // hedge maps shipped with the tool. XFTHMAP1: gzip, "XFTHMAP1", line count, point count, then per line:
+    // code, point count, zigzag varint deltas of easting/northing in 0.1 m (EPSG 4647); read whole.
+    // XFTHMAP2 (1.7): "XFTHMAP2", block count, scale (0 = 0.1 m as above, 10 = 1 m), then an index of 32 bytes per block
+    // (owner tile south/west, touched tiles south0/west0/south1/west1 as int16, lines, points, offset, length) and
+    // the blocks (gzip, lines as above). Only the index is read here; a tile reads its blocks when it is built.
+    public class Blk { public string Path; public long Off; public int Len, Lines, Points, Scale; }
+    public static Dictionary<long, List<Blk>> Lazy = new Dictionary<long, List<Blk>>();
+    static void AddLines(byte[] b, int o, int nl, Dictionary<long, List<Rec>> dst, long only, int sc) {
         for (int li = 0; li < nl; li++) {
             int ci = b[o++]; int n = Varint(b, ref o); long e = 0, nn = 0;
             int[] ints = new int[2 * n]; long mnx = long.MaxValue, mxx = long.MinValue, mny = long.MaxValue, mxy = long.MinValue;
             for (int k = 0; k < n; k++) {
                 int de = Varint(b, ref o), dn = Varint(b, ref o);
-                e += (de >> 1) ^ -(de & 1); nn += (dn >> 1) ^ -(dn & 1);
+                e += (long)((de >> 1) ^ -(de & 1)) * sc; nn += (long)((dn >> 1) ^ -(dn & 1)) * sc;
                 ints[2 * k] = (int)e; ints[2 * k + 1] = (int)nn;
                 if (e < mnx) mnx = e; if (e > mxx) mxx = e; if (nn < mny) mny = nn; if (nn > mxy) mxy = nn;
             }
@@ -228,16 +279,63 @@ public static class FdtHedgeMap {
             Rec r = new Rec(ci, ints);
             for (int s = (int)Math.Floor(la0); s <= (int)Math.Floor(la1); s++)
                 for (int w = (int)Math.Floor(lo0); w <= (int)Math.Floor(lo1); w++) {
-                    long key = TileKey(s, w); List<Rec> l;
-                    if (!Data.TryGetValue(key, out l)) { l = new List<Rec>(); Data[key] = l; }
+                    long key = TileKey(s, w); if (only >= 0 && key != only) continue;
+                    List<Rec> l;
+                    if (!dst.TryGetValue(key, out l)) { l = new List<Rec>(); dst[key] = l; }
                     l.Add(r);
                 }
         }
     }
-    public static void Clear() { Data = new Dictionary<long, List<Rec>>(); }
+    static byte[] ReadAt(string path, long off, int len) {
+        byte[] b = new byte[len];
+        using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+            fs.Seek(off, SeekOrigin.Begin); int got = 0;
+            while (got < len) { int k = fs.Read(b, got, len - got); if (k <= 0) throw new Exception("hedge map: file too short: " + Path.GetFileName(path)); got += k; }
+        }
+        return b;
+    }
+    static byte[] Gunzip(byte[] z) {
+        using (MemoryStream src = new MemoryStream(z)) using (GZipStream gz = new GZipStream(src, CompressionMode.Decompress)) using (MemoryStream ms = new MemoryStream()) { gz.CopyTo(ms); return ms.ToArray(); }
+    }
+    public static void ReadMap(string path) {
+        byte[] h = ReadAt(path, 0, 16);
+        if (Encoding.ASCII.GetString(h, 0, 8) == "XFTHMAP2") {
+            int nb = BitConverter.ToInt32(h, 8), sc = Math.Max(1, BitConverter.ToInt32(h, 12)); byte[] ix = ReadAt(path, 16, 32 * nb);
+            for (int i = 0; i < nb; i++) {
+                int o = 32 * i;
+                int s0 = BitConverter.ToInt16(ix, o + 4), w0 = BitConverter.ToInt16(ix, o + 6), s1 = BitConverter.ToInt16(ix, o + 8), w1 = BitConverter.ToInt16(ix, o + 10);
+                Blk k = new Blk { Path = path, Lines = BitConverter.ToInt32(ix, o + 12), Points = BitConverter.ToInt32(ix, o + 16), Off = BitConverter.ToInt64(ix, o + 20), Len = BitConverter.ToInt32(ix, o + 28), Scale = sc };
+                for (int s = s0; s <= s1; s++) for (int w = w0; w <= w1; w++) {
+                    long key = TileKey(s, w); List<Blk> l;
+                    if (!Lazy.TryGetValue(key, out l)) { l = new List<Blk>(); Lazy[key] = l; }
+                    l.Add(k);
+                }
+            }
+            return;
+        }
+        byte[] b;
+        using (FileStream fs = File.OpenRead(path)) using (GZipStream gz = new GZipStream(fs, CompressionMode.Decompress)) using (MemoryStream ms = new MemoryStream()) { gz.CopyTo(ms); b = ms.ToArray(); }
+        if (Encoding.ASCII.GetString(b, 0, 8) != "XFTHMAP1") throw new Exception("hedge map: unknown file format: " + Path.GetFileName(path));
+        AddLines(b, 16, BitConverter.ToInt32(b, 8), Data, -1, 1);
+    }
+    // all map lines of one tile: those read whole, plus the blocks of large maps that touch the tile
+    public static List<Rec> TileRecs(int s, int w) {
+        long key = TileKey(s, w); List<Rec> r = new List<Rec>(), l; List<Blk> bl;
+        if (Data.TryGetValue(key, out l)) r.AddRange(l);
+        if (Lazy.TryGetValue(key, out bl)) foreach (Blk k in bl) {
+            Dictionary<long, List<Rec>> d = new Dictionary<long, List<Rec>>();
+            AddLines(Gunzip(ReadAt(k.Path, k.Off, k.Len)), 0, k.Lines, d, key, k.Scale);
+            if (d.TryGetValue(key, out l)) r.AddRange(l);
+        }
+        return r;
+    }
+    public static void Clear() { Data = new Dictionary<long, List<Rec>>(); Lazy = new Dictionary<long, List<Blk>>(); }
+    public static long LazyLines(int s, int w) { long n = 0; List<Blk> bl; if (Lazy.TryGetValue(TileKey(s, w), out bl)) foreach (Blk k in bl) n += k.Lines; return n; }
+    public static long LazyPoints(int s, int w) { long n = 0; List<Blk> bl; if (Lazy.TryGetValue(TileKey(s, w), out bl)) foreach (Blk k in bl) n += k.Points; return n; }
     public static int[] DataTiles() {
+        HashSet<long> all = new HashSet<long>(Data.Keys); all.UnionWith(Lazy.Keys);
         List<int> r = new List<int>();
-        foreach (long k in Data.Keys) { r.Add((int)(k >> 16) - 1000); r.Add((int)(k & 0xFFFF) - 1000); }
+        foreach (long k in all) { r.Add((int)(k >> 16) - 1000); r.Add((int)(k & 0xFFFF) - 1000); }
         return r.ToArray();
     }
     static List<double[]> ToLL(int[] ints) { List<double[]> r = new List<double[]>(ints.Length / 2); for (int i = 0; i < ints.Length; i += 2) r.Add(Utm(ints[i] / 10.0, ints[i + 1] / 10.0)); return r; }
@@ -448,12 +546,15 @@ public static class FdtHedgeMap {
     static readonly string[] FreeHedges = { "simheaven/forests/hedge.for" };
     static readonly string[] Rows = { "simheaven/forests/random_tree.for" };
     public static byte[] BuildTile(int s, int w, string kind, string p1, string p2, bool knick, string agent, string vHedge, string vRow) {
+        int m, k; byte[] b = BuildTileC(s, w, kind, p1, p2, knick, agent, vHedge, vRow, out m, out k); LastMap = m; LastKept = k; return b;
+    }
+    public static byte[] BuildTileC(int s, int w, string kind, string p1, string p2, bool knick, string agent, string vHedge, string vRow, out int outMap, out int outKept) {
         // PowerShell passes a missing path as an empty string, not as null: treat both as none
         if (string.IsNullOrEmpty(kind)) kind = null; if (string.IsNullOrEmpty(p1)) p1 = null; if (string.IsNullOrEmpty(p2)) p2 = null;
         Geo g = new Geo(s, w); Lcg rng = new Lcg(s * 1000 + w);
         List<Feat> feats = new List<Feat>(); int nMap = 0;
-        List<Rec> recs; if (!Data.TryGetValue(TileKey(s, w), out recs)) recs = new List<Rec>();
-        List<int[]>[] lines = new List<int[]>[7]; for (int c = 0; c < 7; c++) lines[c] = new List<int[]>();
+        List<Rec> recs = TileRecs(s, w);
+        List<int[]>[] lines = new List<int[]>[10]; for (int c = 0; c < 10; c++) lines[c] = new List<int[]>();
         foreach (Rec r in recs) lines[r.Code].Add(r.Ints);
         List<object[]> srcRows = new List<object[]>();
         if (kind != null && (p2 != null || kind == "free")) srcRows = ReadDsf(kind == "pro" ? p2 : p1, Rows);
@@ -476,7 +577,8 @@ public static class FdtHedgeMap {
                     }
                 }
         }
-        for (int ci = 4; ci < 7; ci++) {
+        for (int ci = 4; ci < 10; ci++) {
+            if (ci == 7 || ci == 8 || (ci == 9 && !Towns)) continue;
             int d = ci == 4 ? 0 : 1;
             foreach (int[] ints in lines[ci]) {
                 List<double[]> ll = ToLL(ints);
@@ -485,6 +587,19 @@ public static class FdtHedgeMap {
                 if (r != null) { feats.Add(new Feat(d, 255, r)); nMap++; }
             }
         }
+        // single trees (Trees Outside Woodland): one tree per point, sorted into 0.02 degree cells, 250 per feature
+        List<double[]> tp = new List<double[]>(); List<long> tk = new List<long>();
+        for (int ci = 7; ci < 9; ci++) {
+            if (ci == 8 && !Towns) continue;
+            foreach (int[] ints in lines[ci]) {
+                double[] p = Utm(ints[0] / 10.0, ints[1] / 10.0);
+                if (p[0] < w || p[0] >= w + 1 || p[1] < s || p[1] >= s + 1) continue;
+                tk.Add(((long)Math.Floor((p[1] - s) * 50) * 100 + (long)Math.Floor((p[0] - w) * 50)) * 100000000L + tp.Count); tp.Add(p);
+            }
+        }
+        long[] tks = tk.ToArray(); Array.Sort(tks);
+        List<double[]> tps = new List<double[]>(tp.Count); foreach (long k in tks) tps.Add(tp[(int)(k % 100000000L)]);
+        for (int i = 0; i < tps.Count; i += 250) { feats.Add(new Feat(1, 767, tps.GetRange(i, Math.Min(250, tps.Count - i)))); nMap++; }
         // where the official maps have something: 20 m cells along every line and outline
         HashSet<long> cov = new HashSet<long>();
         for (int ci = 0; ci < 7; ci++)
@@ -512,7 +627,7 @@ public static class FdtHedgeMap {
                     kept++;
                 }
         }
-        LastMap = nMap; LastKept = kept;
+        outMap = nMap; outKept = kept;
         return WriteDsf(s, w, new string[] { vHedge, vRow }, feats, agent);
     }
 
@@ -574,6 +689,7 @@ public static class FdtHedgeMap {
 }
 "@
 }
+
 } catch {
     Write-Host ''
     Write-Host '  ERROR: Windows could not prepare the fast part of the tool (C# code compiled by PowerShell).' -ForegroundColor Red
@@ -1014,6 +1130,21 @@ function Test-Outdated([string]$rel, $e) {
 }
 
 # ---------------------------------------------------------------- progress with remaining time
+function Get-Workers([long]$perTask) {
+    # 1.7: half of the logical cores, fewer if 75 % of the free RAM is not enough for that many tasks at once
+    $cores = [Environment]::ProcessorCount
+    $half = [Math]::Max(1, [Math]::Floor($cores / 2))
+    $free = [long]0
+    try { Add-Type -AssemblyName Microsoft.VisualBasic -ErrorAction Stop; $free = [long](New-Object Microsoft.VisualBasic.Devices.ComputerInfo).AvailablePhysicalMemory } catch { }
+    if ($free -le 0) { try { $free = [long](Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory * 1KB } catch { $free = [long]0 } }
+    $ram = if ($free -gt 0) { [Math]::Max(1, [Math]::Floor($free * 0.75 / [Math]::Max([long]1, $perTask))) } else { $half }
+    $n = [int][Math]::Max(1, [Math]::Min($half, $ram))
+    return [pscustomobject]@{ N = $n; Cores = $cores; FreeGB = [Math]::Round($free / 1GB, 1) }
+}
+function Show-Workers($wk, [string]$what) {
+    $t = "  Using $($wk.N) of $($wk.Cores) cores for the $what" + $(if ($wk.FreeGB -gt 0) { " ($($wk.FreeGB) GB RAM free)" } else { '' })
+    Write-Host $t; TLog ($t.Trim())
+}
 function New-Prog([string]$activity, [long]$total) { [pscustomobject]@{ A = $activity; Total = [Math]::Max([long]1, [long]$total); T0 = [DateTime]::Now; Last = [DateTime]::MinValue } }
 function Step-Prog($p, [long]$units, [int]$i, [int]$n) {
     $now = [DateTime]::Now
@@ -1122,9 +1253,16 @@ function Invoke-ApplyValues($xp, $targets, [double]$fac, [double]$hf, [string]$h
     $sw.AutoFlush = $true
     $done = 0; $odd = 0; $i = 0; $meshCount = 0; $units = 0; $completed = $false; $t0 = [DateTime]::Now
     $p = New-Prog 'Tweaking forest files' $total
+    # files are prepared in batches: the 3D meshes of a batch are scaled on several cores at once (FdtMesh14.Meshes),
+    # logging and swapping stay one file after the other as before
+    $maxLen = [long]0; foreach ($f in $jobs) { if ($f.Length -gt $maxLen) { $maxLen = $f.Length } }
+    $wk = Get-Workers ([long]($maxLen * 4 + 64MB))
+    if ($hf -lt 1.0 -and $jobs.Count) { Show-Workers $wk 'forest files' }
+    $batchN = [Math]::Max(1, $wk.N * 3)
     try {
-        foreach ($f in $jobs) {
-            $i++; $units += $weight[$f.FullName]; Step-Prog $p $units $i $jobs.Count
+        for ($b0 = 0; $b0 -lt $jobs.Count; $b0 += $batchN) {
+        $batch = @(); $heavy = @()
+        foreach ($f in @($jobs[$b0..([Math]::Min($jobs.Count, $b0 + $batchN) - 1)])) {
             $rel = Rel $xp $f.FullName
             $eff = Get-Effective $rel $fac $hf $hp; $xe = $eff[0]; $he = $eff[1]
             $fo  = Read-For $f.FullName
@@ -1135,7 +1273,7 @@ function Invoke-ApplyValues($xp, $targets, [double]$fac, [double]$hf, [string]$h
                 if ($all -ne $fo.TLines.Count) { $doTrees = $false; $odd++ }
             }
             if ($xe -lt 1.0) { $newHead = Scale-Head $fo.Head $xe }
-            $newMid = $null; $meshes = @()
+            $meshes = @()
             if ($doTrees) {
                 # min and max height scaled alike -> the height variation shrinks with them
                 $newTail = $TreeRx.Replace($fo.Tail, {
@@ -1144,13 +1282,30 @@ function Invoke-ApplyValues($xp, $targets, [double]$fac, [double]$hf, [string]$h
                     (Fmt ([double]::Parse($m.Groups[4].Value, $Inv) * $he)) + $m.Groups[5].Value +
                     (Fmt ([double]::Parse($m.Groups[6].Value, $Inv) * $he))
                 })
-                $meshes = Get-TreeMeshes $fo.Tail
-                if ($meshes.Count) { $newMid = [FdtMesh14]::ScaleMeshes($fo.Bytes, [int]$fo.HeadLen, [int]$fo.TailStart, $meshes, $he) }
+                $meshes = @(Get-TreeMeshes $fo.Tail)
             }
+            $it = @{ F = $f; Rel = $rel; XE = $xe; HE = $he; Fo = $fo; Head = $newHead; Tail = $newTail; Meshes = $meshes; Mid = $null; Sha = $null }
+            $batch += $it
+            if ($meshes.Count) { $heavy += $it }
+        }
+        if ($heavy.Count) {
+            # disk: the backups of the batch are written before its files, so check for all of them first
+            $needB = [long]0; foreach ($it in $heavy) { $needB += [long]($it.Fo.Len / 2) }
+            if ((Get-Free (Get-TweakDir $xp)) -lt $needB + $DiskMargin) {
+                throw 'Not enough free disk space - stopped. Everything done so far is logged and safe. Free some space and run Choose settings again, or use Restore original.'
+            }
+            $r = [FdtMesh14]::Meshes([byte[][]]@($heavy | ForEach-Object { ,$_.Fo.Bytes }), [int[]]@($heavy | ForEach-Object { [int]$_.Fo.HeadLen }),
+                                  [int[]]@($heavy | ForEach-Object { [int]$_.Fo.TailStart }), [string[][]]@($heavy | ForEach-Object { ,[string[]]$_.Meshes }),
+                                  [double[]]@($heavy | ForEach-Object { [double]$_.HE }), [string[]]@($heavy | ForEach-Object { Get-BackupPath $xp $_.Rel }), $wk.N)
+            for ($k = 0; $k -lt $heavy.Count; $k++) { $heavy[$k].Mid = $r[0][$k]; $heavy[$k].Sha = $r[1][$k] }
+        }
+        foreach ($it in $batch) {
+            $f = $it.F; $rel = $it.Rel; $xe = $it.XE; $he = $it.HE; $fo = $it.Fo; $newHead = $it.Head; $newTail = $it.Tail; $meshes = $it.Meshes; $newMid = $it.Mid
+            $i++; $units += $weight[$f.FullName]; Step-Prog $p $units $i $jobs.Count
             if ($newHead -eq $fo.Head -and $newTail -eq $fo.Tail -and $null -eq $newMid) { $skip++; continue }
             $out = Join-For $fo $newHead $newTail $newMid
-            $need = $out.Length + $DiskMargin + $(if ($meshes.Count) { [long]($fo.Len / 2) } else { 0 })
-            if ((Get-Free $f.DirectoryName) -lt $need -or ($meshes.Count -and (Get-Free (Get-TweakDir $xp)) -lt $need)) {
+            $need = $out.Length + $DiskMargin
+            if ((Get-Free $f.DirectoryName) -lt $need) {
                 throw 'Not enough free disk space - stopped. Everything done so far is logged and safe. Free some space and run Choose settings again, or use Restore original.'
             }
             $entry = [ordered]@{ f = $rel; x = $fac; h = $hf }
@@ -1164,9 +1319,9 @@ function Invoke-ApplyValues($xp, $targets, [double]$fac, [double]$hf, [string]$h
                 $entry.nt = [string[]]@($TreeRx.Matches($newTail) | ForEach-Object { $_.Value })
             }
             if ($null -ne $newMid) {
-                # 3D meshes change -> keep a compressed copy of the original file (with checksum) for an exact restore
-                [FdtMesh14]::Gzip($fo.Bytes, (Get-BackupPath $xp $rel))
-                $entry.mb = $true; $entry.ms = [FdtMesh14]::Sha256($fo.Bytes); $meshCount += $meshes.Count
+                # 3D meshes change -> a compressed copy of the original file (with checksum) for an exact restore
+                # was written in the batch step above
+                $entry.mb = $true; $entry.ms = $it.Sha; $meshCount += $meshes.Count
             }
             # log first, then write: an interruption can never lead to double scaling
             $sw.WriteLine((New-Object PSObject -Property $entry | ConvertTo-Json -Compress))
@@ -1176,6 +1331,7 @@ function Invoke-ApplyValues($xp, $targets, [double]$fac, [double]$hf, [string]$h
             [IO.File]::Replace($tmp, $f.FullName, [NullString]::Value)
             $log[$rel] = New-Object PSObject -Property $entry
             $done++
+        }
         }
         $completed = $true
     } finally {
@@ -1224,22 +1380,38 @@ function Invoke-Restore($xp, $targets, [switch]$Quiet) {
     $total = [long](($files | Measure-Object Length -Sum).Sum)
     $p = New-Prog 'Restoring' $total
     $done = 0; $i = 0; $units = 0; $damaged = @(); $t0 = [DateTime]::Now
+    # 1.7: the 3D model backups of a batch are unpacked and checked on several cores at once, the files are then
+    # written one after the other as before
+    $maxLen = [long]0; foreach ($f in $files) { if ($f.Length -gt $maxLen) { $maxLen = $f.Length } }
+    $wk = Get-Workers ([long]($maxLen * 3 + 64MB))
+    $batchN = [Math]::Max(1, $wk.N * 3); $shown = $false
     try {
-        foreach ($f in $files) {
-            $i++; $units += $f.Length; Step-Prog $p $units $i $files.Count
+        for ($b0 = 0; $b0 -lt $files.Count; $b0 += $batchN) {
+        $batch = @(); $heavy = @()
+        foreach ($f in @($files[$b0..([Math]::Min($files.Count, $b0 + $batchN) - 1)])) {
             $rel = Rel $xp $f.FullName; $e = $log[$rel]
+            $it = @{ F = $f; Rel = $rel; E = $e; Bp = (Get-BackupPath $xp $rel); Data = $null }
+            $batch += $it
+            if (Has $e 'mb') { $heavy += $it }
+        }
+        if ($heavy.Count) {
+            if (-not $shown -and $wk.N -gt 1) { Show-Workers $wk 'restore'; $shown = $true }
+            $r = [FdtMesh14]::Unzip([string[]]@($heavy | ForEach-Object { $_.Bp }), [string[]]@($heavy | ForEach-Object { if (Has $_.E 'ms') { [string]$_.E.ms } else { '' } }), $wk.N)
+            for ($k = 0; $k -lt $heavy.Count; $k++) { $heavy[$k].Data = $r[$k] }
+        }
+        foreach ($it in $batch) {
+            $f = $it.F; $rel = $it.Rel; $e = $it.E; $bp = $it.Bp
+            $i++; $units += $f.Length; Step-Prog $p $units $i $files.Count
             Remove-Sides $f.FullName
             $fo = Read-For $f.FullName -Quick
-            $bp = Get-BackupPath $xp $rel
             if ((Get-State $fo $e) -ne 'tweaked') {
                 # file was reset by an update -> its backup is outdated
                 if (Test-Path -LiteralPath $bp) { Remove-Item -LiteralPath $bp }
                 $log.Remove($rel); continue
             }
             if (Has $e 'mb') {
-                $data = $null
-                if (Test-Path -LiteralPath $bp) { try { $data = [FdtMesh14]::Gunzip($bp) } catch { $data = $null } }
-                if ($null -eq $data -or ((Has $e 'ms') -and [FdtMesh14]::Sha256($data) -ne $e.ms)) {
+                $data = $it.Data
+                if ($null -eq $data) {
                     $damaged += $rel; continue     # keep it tweaked and logged: never scale its 3D models twice
                 }
                 Write-Bytes $f.FullName $data
@@ -1251,6 +1423,7 @@ function Invoke-Restore($xp, $targets, [switch]$Quiet) {
             $newTail = if (Has $e 'ot') { Set-Seq $fo.Tail $TreeRx $e.ot } else { $fo.Tail }
             Write-Bytes $f.FullName (Join-For $fo $newHead $newTail)
             $log.Remove($rel); $done++
+        }
         }
     } finally {
         End-Prog $p
@@ -1451,8 +1624,26 @@ $HmFiles = @(
       'https://gdk.gdi-de.org/geonetwork/srv/api/records/2bf51905-de03-4a56-93c4-1bea034b3a4d'),
     @('bb', 'hedgerow_map_bb.dat', 'Brandenburg', '(c) Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz - InVeKoS Landschaftselemente BB (2026-11-07), dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)',
       'https://gdk.gdi-de.org/geonetwork/srv/api/records/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba'),
+    @('he', 'hedgerow_map_he.dat', 'Hessen', 'WIBank Hessen - Invekos Geodaten, Landschaftselemente 2025, CC BY 4.0',
+      'https://gdk.gdi-de.org/geonetwork/srv/api/records/75391928-8e98-3bb2-d341-99133a1cb7b5'),
+    @('th', 'hedgerow_map_th.dat', 'Thueringen', '(c) GDI-Th - INSPIRE TH InVeKoS LPIS Landschaftselemente (TLLLR), CC BY 4.0',
+      'https://data.europa.eu/data/datasets/698a37a6-d765-4f12-bf8b-6a433aee888f'),
+    @('st', 'hedgerow_map_st.dat', 'Sachsen-Anhalt', 'Ministerium fuer Wirtschaft, Tourismus, Landwirtschaft und Forsten des Landes Sachsen-Anhalt - INSPIRE ST Bodenbedeckung InVeKoS, dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)',
+      'https://registry.gdi-de.org/id/de.st/mwl.lc'),
+    @('sl', 'hedgerow_map_sl.dat', 'Saarland', '(c) GDI-SL 2026 - INSPIRE SL Bodenbedeckung Landschaftselemente, CC BY 4.0',
+      'https://gdk.gdi-de.org/geonetwork/srv/api/records/fab55608-b1af-4672-bbd6-4ddd44853ed2'),
     @('dk', 'hedgerow_map_dk.dat', 'Denmark', 'Slots- og Kulturstyrelsen - Beskyttede sten- og jorddiger, CC0 1.0',
-      'https://arealdata.miljoeportal.dk/datasets/urn:dmp:ds:beskyttede-sten-og-jorddiger'))
+      'https://arealdata.miljoeportal.dk/datasets/urn:dmp:ds:beskyttede-sten-og-jorddiger'),
+    @('nl', 'hedgerow_map_nl.dat', 'Netherlands', 'CC-BY Kadaster 2026 - Basisregistratie Topografie (BRT) TOP10NL, CC BY 4.0; Basisregistratie Grootschalige Topografie (BGT), CC0 1.0',
+      'https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-brt-topnl'),
+    @('at', 'hedgerow_map_at.dat', 'Austria', 'Datenquelle: Agrarmarkt Austria (AMA) - INVEKOS Referenzflaechen 2026-1, Landschaftselemente, CC BY 4.0',
+      'https://geoportal.inspire.gv.at/metadatensuche/inspire/api/records/0edf9c82-b6cc-46ec-adf8-af6430801e33'),
+    @('fr', 'hedgerow_map_fr.dat', 'France', 'IGN - BD TOPO, theme haie (BD HAIE), Licence Ouverte 2.0 (etalab-2.0)',
+      'https://www.data.gouv.fr/datasets/675871b56e60265b46ab3564'),
+    @('gb', 'hedgerow_map_gb.dat', 'England and Wales (single trees)', 'Forestry Commission - National Trees Outside Woodland Map (England, (c) Forestry Commission copyright and/or database right 2025); Welsh Government - Trees Outside of Woodlands (Wales); Ordnance Survey - OS Open Built Up Areas (contains OS data (c) Crown copyright and database right 2026). Contains public sector information licensed under the Open Government Licence v3.0',
+      'https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072'))
+# official map file -> country key (the window can leave out the maps of a country: token 'x<key>' in the countries)
+$HmFileCountry = @{ sh = 'de'; ni = 'de'; nrw = 'de'; by = 'de'; bb = 'de'; he = 'de'; th = 'de'; st = 'de'; sl = 'de'; dk = 'dk'; nl = 'bnl'; at = 'at'; fr = 'fr'; gb = 'gb' }
 $ProHedgeFac = @('simheaven/ground/hedge_low.fac', 'simheaven/ground/hedge_high.fac')
 $ProHedgeFor = @('simheaven/ground/hedge_low.for', 'simheaven/ground/hedge_high.for')
 $RowVPath    = 'simheaven/forests/random_tree.for'
@@ -1462,7 +1653,9 @@ $CountryTable = @(@('de', 'Germany', @{ 47 = @(7, 13); 48 = @(7, 13); 49 = @(6, 
                @('dk', 'Denmark', @{ 54 = @(8, 12); 55 = @(8, 15); 56 = @(8, 12); 57 = @(8, 11) }),
                @('bnl', 'Benelux', @{ 49 = @(5, 6); 50 = @(2, 6); 51 = @(2, 6); 52 = @(3, 7); 53 = @(4, 7) }),
                @('at', 'Austria', @{ 46 = @(9, 16); 47 = @(9, 17); 48 = @(12, 17) }),
-               @('ch', 'Switzerland', @{ 45 = @(8, 9); 46 = @(5, 10); 47 = @(5, 10) }))
+               @('ch', 'Switzerland', @{ 45 = @(8, 9); 46 = @(5, 10); 47 = @(5, 10) }),
+               @('gb', 'Great Britain', @{ 49 = @(-7, -6); 50 = @(-6, 0); 51 = @(-6, 1); 52 = @(-6, 1); 53 = @(-5, 0); 54 = @(-4, -1); 55 = @(-4, -2) }),
+               @('fr', 'France', @{ 41 = @(8, 9); 42 = @(-2, 9); 43 = @(-2, 9); 44 = @(-2, 7); 45 = @(-2, 7); 46 = @(-3, 6); 47 = @(-5, 7); 48 = @(-6, 8); 49 = @(-2, 8); 50 = @(1, 4); 51 = @(2, 2) }))
 $ChoiceNames = @{ 'default' = 'original'; 'enhanced' = 'green hedges'; 'Knicks' = 'green hedges + hedgebanks (Knicks)' }
 
 function TK([int]$s, [int]$w) { "$s,$w" }
@@ -1497,14 +1690,25 @@ function Get-HmFile([string]$name) {
     foreach ($d in @($PSScriptRoot, $up, (Join-Path $up 'data'), (Join-Path $PSScriptRoot 'data'))) { $p = Join-Path $d $name; if (Test-Path -LiteralPath $p) { return $p } }
     return $null
 }
-$script:HmLoaded = $false; $script:HmFound = @()
+$script:HmLoaded = $false; $script:HmFound = @(); $script:HmSkipKey = ''
+function Get-HmSkip($countries) { @(@($countries) | Where-Object { $_ -match '^x[a-z]+$' } | ForEach-Object { $_.Substring(1) }) }
+function Set-HmSkip($countries) {
+    # countries whose official maps are left out ('xde', 'xdk'); the maps are read again only when this changes
+    $k = (@(Get-HmSkip $countries) | Sort-Object) -join ' '
+    if ($k -ne $script:HmSkipKey) { $script:HmSkipKey = $k; $script:HmLoaded = $false }
+}
 function Read-HmData {
     if ($script:HmLoaded) { return }
     [FdtHedgeMap]::Clear()
     $script:HmFound = @()
-    foreach ($f in $HmFiles) { $p = Get-HmFile $f[1]; if ($p) { [FdtHedgeMap]::ReadMap($p); $script:HmFound += $f[0] } }
+    $skip = @($script:HmSkipKey -split ' ' | Where-Object { $_ })
+    foreach ($f in $HmFiles) {
+        if ($skip -contains $HmFileCountry[$f[0]]) { continue }
+        $p = Get-HmFile $f[1]; if ($p) { [FdtHedgeMap]::ReadMap($p); $script:HmFound += $f[0] }
+    }
     $script:HmLoaded = $true
 }
+function Test-HmMaps { [bool]@($HmFiles | Where-Object { Get-HmFile $_[1] }).Count }
 function Get-HmDataTiles {
     Read-HmData
     $a = [FdtHedgeMap]::DataTiles(); $out = New-Object 'System.Collections.Generic.HashSet[string]'
@@ -1632,24 +1836,34 @@ function Get-HmInfo($xp) {
     if (-not (Test-Path -LiteralPath $m)) { return $null }
     $text = [IO.File]::ReadAllText($m, $Latin1)
     if (-not $text.StartsWith($KnickMark)) { return $null }
-    $o = [pscustomobject]@{ Choice = 'Knicks'; Countries = @(); Tiles = @{}; Version = ''; Incomplete = $false }
+    $o = [pscustomobject]@{ Choice = 'Knicks'; Countries = @(); Tiles = @{}; Version = ''; Incomplete = $false; Maps = @{}; HasMaps = $false }
     foreach ($l in ($text -split "`r?`n")) {
         $tok = @($l.Split(' ', [StringSplitOptions]::RemoveEmptyEntries))
         if ($l.StartsWith($KnickMark) -and $tok.Count -gt 6) { $o.Version = $tok[6] }
         elseif ($tok.Count -gt 1 -and $tok[0] -eq 'choice') { $o.Choice = $tok[1] }
         elseif ($tok.Count -ge 1 -and $tok[0] -eq 'countries') { $o.Countries = @($tok | Select-Object -Skip 1) }
         elseif ($tok.Count -ge 1 -and $tok[0] -eq 'incomplete') { $o.Incomplete = $true }
+        elseif ($tok.Count -ge 1 -and $tok[0] -eq 'maps') { $o.HasMaps = $true; foreach ($m2 in @($tok | Select-Object -Skip 1)) { $kv = $m2.Split(':'); if ($kv.Count -eq 2) { $o.Maps[$kv[0]] = $kv[1] } } }
         elseif ($tok.Count -ge 3 -and $tok[0] -eq 'tile') { $o.Tiles[(TK ([int]$tok[1]) ([int]$tok[2]))] = $(if ($tok.Count -gt 3) { $tok[3] } else { '' }) }
     }
     return $o
 }
 
 function Get-HmWant($xp, [string]$choice, $countries) {
+    # tiles of the hedge overlay: X-WORLD Pro tiles of the chosen countries (and of the Knick areas), plus all
+    # tiles with official map data. Countries left out with 'x<key>' lose their maps and their Pro tiles.
+    Set-HmSkip $countries
     $pro = Get-HmProTiles $xp
     $want = New-Object 'System.Collections.Generic.HashSet[string]'
     if ($choice -eq 'Knicks') { $want.UnionWith($KnickTiles) }
-    foreach ($c in $countries) { if ($c -eq 'all') { $want.UnionWith($pro) } else { $want.UnionWith((Get-CountryTiles $c)) } }
+    foreach ($c in $countries) { if ($c -eq 'all') { $want.UnionWith($pro) } elseif ($c -notmatch '^x') { $want.UnionWith((Get-CountryTiles $c)) } }
     $want.IntersectWith($pro)
+    $skip = @(Get-HmSkip $countries)
+    if ($skip.Count -and -not (@($countries) -contains 'all')) {
+        $ex = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($k in $skip) { $ex.UnionWith((Get-CountryTiles $k)) }
+        foreach ($c in $countries) { if ($c -notmatch '^x') { $ex.ExceptWith((Get-CountryTiles $c)) } }
+        $want.ExceptWith($ex)
+    }
     $want.UnionWith((Get-HmDataTiles))
     return ,$want
 }
@@ -1657,7 +1871,7 @@ function Get-HmWant($xp, [string]$choice, $countries) {
 function Write-HmInfo($d, [string]$choice, $countries, $tiles, $sigs, [bool]$done) {
     # hedgerow_map.txt: settings and built tiles. While building it is marked incomplete and lists only the
     # tiles finished so far, so an interrupted build goes on where it stopped.
-    $info = @("$KnickMark $Version - do not edit", "choice $choice", ('countries ' + ($countries -join ' ')))
+    $info = @("$KnickMark $Version - do not edit", "choice $choice", ('countries ' + ($countries -join ' ')), ('maps ' + (Get-HmMapSig)))
     if (-not $done) { $info += 'incomplete' }
     foreach ($t in $tiles) { if ($done -or $sigs.ContainsKey($t)) { $sw = Split-TK $t; $info += "tile $($sw[0]) $($sw[1]) $($sigs[$t])" } }
     Write-Bytes (Join-Path $d 'hedgerow_map.txt') ([Text.Encoding]::ASCII.GetBytes(($info -join "`r`n") + "`r`n"))
@@ -1671,6 +1885,7 @@ function Build-HedgeOverlay($xp, [string]$choice, $countries, $only, $lib) {
     $d = Get-ShPack $xp
     if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d | Out-Null }
     Write-Host '  Reading the hedge maps ...'
+    Set-HmSkip $countries
     Read-HmData
     $srcs = Get-HmSources $xp
     $tiles = Sort-Tiles (Get-HmWant $xp $choice $countries)
@@ -1690,24 +1905,48 @@ function Build-HedgeOverlay($xp, [string]$choice, $countries, $only, $lib) {
     [void](Set-ShIniPlace $xp)
     $total = 0; $kept = 0
     $agent = "XP12 Forest Tweak $Version (hedge overlay, see ATTRIBUTION.txt)"
-    $p = New-Prog 'Hedge tiles' $todo.Count; $i = 0; $last = [DateTime]::Now; $finished = $false
+    $p = New-Prog 'Hedge tiles' $todo.Count; $last = [DateTime]::Now; $finished = $false
+    # the tiles are built on several cores at once (FdtHedgeMap.Tiles); PowerShell shows the progress and keeps
+    # hedgerow_map.txt up to date, so a stop (Cancel, Ctrl+C) loses nothing that is finished
+    $jobs = @(); $srcOf = @{}
+    foreach ($t in $todo) {
+        $sw = Split-TK $t; $s = $sw[0]; $w = $sw[1]
+        $knick = $choice -eq 'Knicks' -and $KnickTiles.Contains($t)
+        $src = Get-HmTileSource $srcs $s $w; $srcOf[$t] = $src
+        $j = New-Object FdtTileJob
+        $j.S = $s; $j.W = $w; $j.Kind = [string]$src.Kind; $j.P1 = [string]$src.P1; $j.P2 = [string]$src.P2; $j.Knick = $knick
+        $j.VHedge = $(if ($knick) { $ShVKnick } else { $HmVHedge }); $j.Path = Join-Path $d ('Earth nav data/' + (Get-ShTileRel $s $w))
+        $jobs += $j
+    }
+    $task = $null; $seen = New-Object 'System.Collections.Generic.HashSet[int]'
     try {
-        foreach ($t in $todo) {
-            $i++; Step-Prog $p $i $i $todo.Count
-            $sw = Split-TK $t; $s = $sw[0]; $w = $sw[1]
-            $knick = $choice -eq 'Knicks' -and $KnickTiles.Contains($t)
-            $src = Get-HmTileSource $srcs $s $w
-            $bytes = [FdtHedgeMap]::BuildTile($s, $w, $src.Kind, $src.P1, $src.P2, $knick, $agent, $(if ($knick) { $ShVKnick } else { $HmVHedge }), $ShVRow)
-            $path = Join-Path $d ('Earth nav data/' + (Get-ShTileRel $s $w))
-            $pd = Split-Path -Parent $path
-            if (-not (Test-Path -LiteralPath $pd)) { New-Item -ItemType Directory -Path $pd | Out-Null }
-            Write-Bytes $path $bytes
-            $sigs[$t] = Get-SrcSig $src
-            $total += [FdtHedgeMap]::LastMap; $kept += [FdtHedgeMap]::LastKept
-            if (([DateTime]::Now - $last).TotalSeconds -gt 10) { Write-HmInfo $d $choice $countries $tiles $sigs $false; $last = [DateTime]::Now }
+        if ($jobs.Count) {
+            $need = [long]($jobs.Count * 3MB)
+            if ((Get-Free $d) -lt $need + $DiskMargin) { throw 'Not enough free disk space - stopped. Everything done so far is logged and safe.' }
+            # RAM per tile: about 300 MB + 180 bytes per map point of the large maps (the densest tile in England about
+            # 3 GB), so dense tiles are not built on too many cores at once
+            $need = [long]600MB; foreach ($j in $jobs) { $q = [long]300MB + [long]180 * [FdtHedgeMap]::LazyPoints($j.S, $j.W); if ($q -gt $need) { $need = $q } }
+            $wk = Get-Workers $need
+            Show-Workers $wk 'hedge tiles'
+            [FdtHedgeMap]::Towns = (@($countries) -contains 'towns')
+            $task = [FdtHedgeMap]::Tiles([FdtTileJob[]]$jobs, $wk.N, $agent, $ShVRow)
+            while ($true) {
+                $fin = $task.IsCompleted
+                for ($k = 0; $k -lt $jobs.Count; $k++) {
+                    if ($jobs[$k].Done -and $seen.Add($k)) { $t = TK $jobs[$k].S $jobs[$k].W; $sigs[$t] = Get-SrcSig $srcOf[$t]; $total += $jobs[$k].Map; $kept += $jobs[$k].Kept }
+                }
+                Step-Prog $p $seen.Count $seen.Count $todo.Count
+                if (([DateTime]::Now - $last).TotalSeconds -gt 10) { Write-HmInfo $d $choice $countries $tiles $sigs $false; $last = [DateTime]::Now }
+                if ($fin) { break }
+                Start-Sleep -Milliseconds 200
+            }
+            $bad = @($jobs | Where-Object { $_.Err }) | Select-Object -First 1
+            if ($bad) { throw "hedge tile $($bad.S) $($bad.W): $($bad.Err)" }
         }
         $finished = $true
     } finally {
+        if ($task -and -not $task.IsCompleted) { [FdtHedgeMap]::Cancel = $true; try { $task.Wait() } catch { } }
+        for ($k = 0; $k -lt $jobs.Count; $k++) { if ($jobs[$k].Done -and $seen.Add($k)) { $t = TK $jobs[$k].S $jobs[$k].W; $sigs[$t] = Get-SrcSig $srcOf[$t] } }
         End-Prog $p
         if (-not $finished) {
             # stopped (Ctrl+C or an error): keep the progress, the next run goes on from here
@@ -1759,17 +1998,30 @@ function Get-HedgeHint($xp) {
     if ($info.Version -ne $Version) { return 'built with an older version - run Check & repair [4] to update them' }
     if ($info.Incomplete) { return 'building was interrupted - run Check & repair [4] to finish it' }
     $ch = Get-HmChanged $xp
-    if ($ch.Count) { return "simHeaven changed since they were built ($($ch.Count) tiles) - run Check & repair [4]" }
+    if ($ch.Count) { return "hedge maps or simHeaven changed since they were built ($($ch.Count) tiles) - run Check & repair [4]" }
     return ''
 }
 
+function Get-HmMapSig {
+    # official map files that come with the tool and their sizes ("sh:6516538 ni:..."), kept in hedgerow_map.txt
+    @(foreach ($f in $HmFiles) { $p = Get-HmFile $f[1]; if ($p) { "$($f[0]):$((Get-Item -LiteralPath $p).Length)" } }) -join ' '
+}
 function Get-HmChanged($xp) {
-    # tiles whose simHeaven source changed since they were built (e.g. after a simHeaven update)
+    # tiles whose simHeaven source changed since they were built (e.g. after a simHeaven update), and (1.7) the
+    # built tiles of the countries whose official map file is new, changed or gone (e.g. after a tool update)
     $out = New-Object 'System.Collections.Generic.HashSet[string]'
     $info = Get-HmInfo $xp
     if (-not $info) { return ,$out }
     $srcs = Get-HmSources $xp
     foreach ($t in $info.Tiles.Keys) { $sw = Split-TK $t; if ((Get-SrcSig (Get-HmTileSource $srcs $sw[0] $sw[1])) -ne $info.Tiles[$t]) { [void]$out.Add($t) } }
+    $now = @{}; foreach ($m2 in ((Get-HmMapSig) -split ' ')) { $kv = $m2.Split(':'); if ($kv.Count -eq 2) { $now[$kv[0]] = $kv[1] } }
+    $keys = @(@($now.Keys) + @($info.Maps.Keys) | Sort-Object -Unique)
+    foreach ($k in $keys) {
+        if ($info.HasMaps -and $now[$k] -eq $info.Maps[$k]) { continue }
+        if (-not $info.HasMaps -and -not $now.ContainsKey($k)) { continue }
+        $c = $HmFileCountry[$k]; if (-not $c) { continue }
+        foreach ($t in (Get-CountryTiles $c)) { if ($info.Tiles.ContainsKey($t)) { [void]$out.Add($t) } }
+    }
     return ,$out
 }
 
@@ -1812,14 +2064,16 @@ function Test-PackLine([string]$line, [string]$folder) {
     return $false
 }
 
-function Set-PackPlace($xp, [string]$folder, [string]$rx, [string]$fallbackFolder) {
-    # lists $folder directly above the first line matching $rx; $true if changed
+function Set-PackPlace($xp, [string]$folder, [string]$rx, [string]$fallbackFolder, [string]$belowRx = '') {
+    # lists $folder directly above the first line matching $rx (else directly below the first line matching $belowRx,
+    # else above $fallbackFolder, else at the top); $true if changed
     $ini = Read-Ini $xp
     if (-not $ini) { return $false }
     $mine = "SCENERY_PACK Custom Scenery/$folder/"
     $rest = @($ini.Lines | Where-Object { -not (Test-PackLine $_ $folder) })
     $i = -1
     for ($k = 0; $k -lt $rest.Count; $k++) { if ($rest[$k] -match $rx) { $i = $k; break } }
+    if ($i -lt 0 -and $belowRx) { for ($k = 0; $k -lt $rest.Count; $k++) { if ($rest[$k] -match $belowRx) { $i = $k + 1; break } } }
     if ($i -lt 0 -and $fallbackFolder) { for ($k = 0; $k -lt $rest.Count; $k++) { if (Test-PackLine $rest[$k] $fallbackFolder) { $i = $k; break } } }
     if ($i -lt 0) { for ($k = 0; $k -lt $rest.Count; $k++) { if ($rest[$k].StartsWith('SCENERY_PACK')) { $i = $k; break } } }
     if ($i -lt 0) { $i = $rest.Count }
@@ -1833,8 +2087,9 @@ function Set-PackPlace($xp, [string]$folder, [string]$rx, [string]$fallbackFolde
 }
 # the tweak library directly above the simHeaven libraries (free Vegetation Library or X-WORLD Pro Library)
 function Set-KnickIniPlace($xp) { Set-PackPlace $xp $KnickDir '(?i)simheaven.*(vegetation.*librar|X-WORLD-Pro_Library)' $null }
-# the hedge overlay above all simHeaven packs: their forest exclusions would hide it otherwise
-function Set-ShIniPlace($xp) { Set-PackPlace $xp $ShDir '(?i)^SCENERY_PACK(_DISABLED)?\s+(.*[/\\])?simHeaven_X-World(_|-Pro_(?!Library|Add-ons))' $KnickDir }
+# the hedge overlay above all simHeaven packs and above Global Forests v2: their forest exclusions would hide it
+# otherwise. Without both (official maps only): directly below the global airports, so custom airports stay on top.
+function Set-ShIniPlace($xp) { Set-PackPlace $xp $ShDir '(?i)^SCENERY_PACK(_DISABLED)?\s+(.*[/\\])?(simHeaven_X-World(_|-Pro_(?!Library|Add-ons))|Global_Forests)' $KnickDir '(?i)^SCENERY_PACK(_DISABLED)?\s+\*GLOBAL_AIRPORTS\*' }
 
 function Remove-KnickIni($xp) {
     $ini = Read-Ini $xp
@@ -2120,7 +2375,8 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
     $ki = Get-KnickInfo $xp
     $det = if ($PlanOnly) { Get-HmDetect $xp } else { Confirm-FreeOff $xp (Get-HmDetect $xp) }
     $hasSh = [bool]($ho.Files.Count -or $det.Pro.Count -or $det.Free.Count)
-    $hchoice = if ($hasSh) { Get-HedgeChoice $xp $ho.Overall } else { 'default' }
+    $canHedge = $hasSh -or (Test-HmMaps)      # 1.7: the official hedge maps work without simHeaven too
+    $hchoice = if ($canHedge) { Get-HedgeChoice $xp $ho.Overall } else { 'default' }
     $info = Get-HmInfo $xp
     $curC = @(); if ($info) { $curC = @($info.Countries) }
     $hasGf = @($targets | Where-Object { (Rel $xp $_) -match '^Custom Scenery' }).Count -gt 0
@@ -2132,17 +2388,17 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
     $script:StepN = if ($fsCur) { 4 } else { 3 }
     if ($Quick) {
         Write-Host ''
-        Write-Host ('  Recommended setup: tree spacing Dense (0.7), tree height Smaller (0.7)' + $(if ($hasSh) { ', green hedges + hedgebanks (Knicks)' } else { '' }))
+        Write-Host ('  Recommended setup: tree spacing Dense (0.7), tree height Smaller (0.7)' + $(if ($canHedge) { ', hedges and Knicks' } else { '' }))
         $fac = $DefaultFac; $hf = $DefaultHeight
-        if ($hasSh) {
+        if ($canHedge) {
             $want = 'Knicks'
             if ($det.Pro.Count) { $wantC = @((Get-ProCountries $xp) | ForEach-Object { $_[0] }) }
         }
     } elseif ($Preset) {
         $fac = [double]$Preset.Fac; $hf = [double]$Preset.H
-        if ($hasSh) {
+        if ($canHedge) {
             $want = [string]$Preset.Hedges
-            if ($det.Pro.Count -and $want -ne 'default') { $wantC = @($Preset.Countries) }
+            if ($want -ne 'default') { $wantC = @($Preset.Countries) }
         }
         if ($fsCur -and $Preset.ContainsKey('ForestSrc') -and $Preset.ForestSrc) { $wantFs = Get-FsWant $fs $Preset.ForestSrc }
     } else {
@@ -2156,10 +2412,10 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
         $hf = Read-Height $st.H $tweaked
         Write-Host ''
         Write-Host ''
-        if ($hasSh) {
+        if ($canHedge) {
             $want = Read-Hedges $hchoice
             if ($det.Pro.Count -and $want -ne 'default') { $wantC = @(Read-Countries $xp $curC) }
-        } else { Write-Host "  Step 3/$script:StepN  Hedges   skipped - simHeaven X-World not installed" }
+        } else { Write-Host "  Step 3/$script:StepN  Hedges   skipped - no official hedge map and no simHeaven X-World for your scenery" }
         if ($fsCur) { Write-Host ''; Write-Host ''; $wantFs = Read-ForestSource $fsCur }
     }
     $fsCh = $null; $fsChange = $false
@@ -2171,9 +2427,16 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
     $refresh = $tweaked -and $same -and $st.NOld -eq 0 -and $st.NOrig -gt 0
     $forestChange = $rebuild -or $refresh -or ((-not $tweaked) -and ($fac -ne 1.0 -or $hf -ne 1.0))
     $overlayOn = $want -ne 'default'
-    if (-not $det.Pro.Count) { $wantC = @() }
+    if (-not $det.Pro.Count) { $wantC = @(@($wantC) | Where-Object { $_ -match '^x' -or $_ -eq 'towns' }) }      # without Pro only the left-out maps (and 'towns') count
     $changed = New-Object 'System.Collections.Generic.HashSet[string]'
     if ($info -and $overlayOn) { $changed = Get-HmChanged $xp }
+    if ($info -and $overlayOn) {
+        # official maps of a country switched on or off: rebuild the tiles of that country (border tiles too)
+        $s0 = @(Get-HmSkip $info.Countries); $s1 = @(Get-HmSkip $wantC)
+        foreach ($k in @($s0 + $s1 | Sort-Object -Unique)) { if (($s0 -contains $k) -ne ($s1 -contains $k)) { $changed.UnionWith((Get-CountryTiles $k)) } }
+        # 1.7: trees in towns (token 'towns') switched on or off: rebuild the tiles with such trees (Great Britain)
+        if ((@($info.Countries) -contains 'towns') -ne (@($wantC) -contains 'towns')) { $changed.UnionWith((Get-CountryTiles 'gb')) }
+    }
     # tiles the plan wants that are not built (or built ones it does not want), e.g. after an earlier version
     $planDiff = $false
     if ($info -and $overlayOn -and $info.Version -eq $Version -and $info.Choice -eq $want) {
@@ -2184,7 +2447,7 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
     }
     $overlayChange = $overlayOn -and ((-not $info) -or $info.Version -ne $Version -or $info.Choice -ne $want -or ((@($info.Countries | Sort-Object) -join ' ') -ne (@($wantC | Sort-Object) -join ' ')) -or $changed.Count -gt 0 -or $planDiff)
     $libChange = $overlayOn -and ((-not $ki.On) -or $ki.H -ne $hf -or $ki.HP -ne $hp -or (Get-KnickLibVersion $xp) -ne $Version -or $hchoice -ne $want -or $overlayChange)
-    $hedgeChange = $hasSh -and ($want -ne $hchoice -or $overlayChange -or $libChange)
+    $hedgeChange = $canHedge -and ($want -ne $hchoice -or $overlayChange -or $libChange)
     $hedgeNeed = [long]0; $planTiles = 0; $planNew = 0; $planSec = 0.0
     Write-Host ''
     Write-Host ''
@@ -2195,7 +2458,7 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
     elseif ($tweaked -and $same -and $st.NOld) { Write-Host "  Forests   $now  ->  re-apply with the latest improvements" }
     elseif ($forestChange) { Write-Host "  Forests   $now  ->  $(Format-Forest $fac $hf $hp)" }
     else { Write-Host "  Forests   $now  (unchanged)" }
-    if ($hasSh) {
+    if ($canHedge) {
         if ($want -ne $hchoice) { Write-Host "  Hedges    $($ChoiceNames[$hchoice])  ->  $($ChoiceNames[$want])" }
         elseif ($libChange -and $want -eq 'Knicks' -and $ki.On -and ($ki.H -ne $hf -or $ki.HP -ne $hp)) { Write-Host "  Hedges    $($ChoiceNames[$want])  ->  heights follow the new tree height" }
         else { Write-Host ("  Hedges    $($ChoiceNames[$want])" + $(if ($hedgeChange) { '  ->  updated' } else { '  (unchanged)' })) }
@@ -2204,6 +2467,8 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
             if (-not $names) { $names = 'none' }
             Write-Host "  Countries $names (X-WORLD Pro)"
         }
+        $skipN = @(Get-HmSkip $wantC | ForEach-Object { $k = $_; @($CountryTable | Where-Object { $_[0] -eq $k } | ForEach-Object { $_[1] }) })
+        if ($overlayOn -and $skipN.Count) { Write-Host "  Official hedge maps left out: $($skipN -join ', ')" }
     }
     if ($fsCur) { Write-Host ("  Forests from  $(Get-FsText $fsCur)" + $(if ($fsChange) { "  ->  $(Get-FsText $wantFs)" } else { '  (unchanged)' })) }
     Write-Host ''
@@ -2218,8 +2483,12 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
         $dataT = Get-HmDataTiles
         $newT = @($plan | Where-Object { $nNew -eq $plan.Count -or -not $info.Tiles.ContainsKey($_) -or $changed.Contains($_) })
         $nD = @($newT | Where-Object { $dataT.Contains($_) }).Count; $nP = $newT.Count - $nD
-        $hedgeNeed = [long](($nD * 2.7 + $nP * 1.3) * 1MB)
-        $sec = $nD * 1.1 + $nP * 0.3
+        # large maps (France, Great Britain): per tile about 6 bytes per map line (single trees) plus 12 bytes per
+        # further point (hedge lines, areas), and 1/30000 s (one core) per map line on top
+        $big = [long]0; $bigP = [long]0
+        foreach ($t in $newT) { $sw = Split-TK $t; $big += [FdtHedgeMap]::LazyLines($sw[0], $sw[1]); $bigP += [FdtHedgeMap]::LazyPoints($sw[0], $sw[1]) }
+        $hedgeNeed = [long](($nD * 2.7 + $nP * 1.3) * 1MB) + $big * 6 + [Math]::Max([long]0, $bigP - $big) * 12
+        $sec = $nD * 1.1 + $nP * 0.3 + $big / 30000.0 / [Math]::Max(1, (Get-Workers 600MB).N)
         $planTiles = $plan.Count; $planNew = $nNew; $planSec = $sec
         $size = if ($hedgeNeed -ge 1GB) { '{0:N1} GB' -f ($hedgeNeed / 1GB) } else { '{0:N0} MB' -f [Math]::Max(1, $hedgeNeed / 1MB) }
         if ($nNew) { Write-Host ('    {0,6} hedge tiles       {1} to build, {2}, up to about {3}' -f $plan.Count, $nNew, (Format-TimeRange $sec), $size) }
