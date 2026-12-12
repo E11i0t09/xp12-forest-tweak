@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 XP12 Forest Tweak - macOS / Linux version
-Version 1.6.1
+Version 1.7.0
 
 Denser forests and optionally smaller trees for X-Plane 12.
 Same logic and same backup log as the Windows (PowerShell) version, so a tweak made
@@ -26,15 +26,14 @@ What it does
   <X-Plane>/ForestDensityTweak/mesh_backup for an exact restore.
 - Every original line is logged in <X-Plane>/ForestDensityTweak/backup.log, so
   "Restore original" puts back the exact original values.
-- Optional, with simHeaven X-World (free) or X-WORLD Pro: hedges "original", "green hedges"
-  (green hedges about 4-5 m high, all four seasons) or "green hedges + hedgebanks (Knicks)" (in northern
-  Germany and Denmark the Knick look: mixed bushes with single tall trees, elsewhere green hedges).
+- Optional: hedges and Knicks (hedges about 4-5 m high, all four seasons; in northern Germany and
+  Denmark the Knick look: mixed bushes with single tall trees). From the official hedge maps also
+  without simHeaven (1.7); with simHeaven X-World (free) or X-WORLD Pro also its OpenStreetMap hedges.
   Free X-World: the hedge files of its Vegetation Library are changed (originals logged in
   ForestDensityTweak/hedges.log). X-WORLD Pro draws hedges as walls, which can not be changed
   through a library, so the tool rebuilds them as hedges in the countries you choose.
-  Official hedge maps (Schleswig-Holstein, Niedersachsen/Bremen/Hamburg, Nordrhein-Westfalen,
-  Bayern, Brandenburg, Denmark; see DATA_LICENSES.txt) add the hedges that OpenStreetMap does
-  not have. Both are built on this computer into Custom Scenery/XP12_ForestTweak_HedgerowMap.
+  Official hedge maps (11 German states, Denmark, the Netherlands, Austria, France, single trees in
+  England and Wales; see DATA_LICENSES.txt) add the hedges that OpenStreetMap does not have. Both are built on this computer into Custom Scenery/XP12_ForestTweak_HedgerowMap.
   The tool library Custom Scenery/XP12_ForestTweak_Knicks (textures copied from the X-Plane
   default forests) defines the hedge types. Both folders are listed in scenery_packs.ini
   (backup kept). simHeaven files are only read; nothing of simHeaven is shipped.
@@ -64,7 +63,7 @@ import time
 from collections import Counter
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "1.6.1"
+VERSION = "1.7.0"
 TESTED_XP = (12, 4)      # X-Plane version the tool was tested with
 REPO = "E11i0t09/xp12-forest-tweak"
 THRESHOLD = 3.1          # files with a smaller tree spacing are grass/shrubs/hedges -> kept
@@ -111,9 +110,19 @@ IS_MAC = sys.platform == "darwin"
 C_CYAN, C_GREEN, C_YELLOW, C_RED, C_OFF = ("\033[36m", "\033[32m", "\033[33m", "\033[31m", "\033[0m") \
     if sys.stdout.isatty() else ("", "", "", "", "")
 TOOL_LOG = None
+# 1.7: the browser window (xp12_forest_tweak_web.py) takes the output, questions and progress through these hooks
+SAY_HOOK = None          # f(text, color)
+ASK_HOOK = None          # f(prompt, default) -> bool
+PROG_HOOK = None         # f(label, i, n, pct, eta) while working, f(None, 0, 0, 0, "") at the end
+MUTE = [False]           # True: no output (live preview of the window)
 
 
 def say(text="", color=""):
+    if MUTE[0]:
+        return
+    if SAY_HOOK:
+        SAY_HOOK(text, color)
+        return
     print(f"{color}{text}{C_OFF if color else ''}")
 
 
@@ -189,6 +198,8 @@ def ask_value(minimum, current, what):
 
 
 def ask_yes(prompt, default=True):
+    if ASK_HOOK:
+        return ASK_HOOK(prompt, default)
     a = input(prompt).strip()
     if a == "":
         return default
@@ -724,7 +735,7 @@ class Progress:
         self.tty = sys.stdout.isatty()
 
     def update(self, units, i, n, force=False):
-        if not self.tty:
+        if not self.tty and not PROG_HOOK:
             return
         now = time.time()
         if not force and now - self.last < 0.3:
@@ -736,11 +747,16 @@ class Progress:
         if units > 0 and units < self.total and el >= 10 and (units >= 0.1 * self.total or el >= 30):
             rest = el * (self.total - units) / units
             eta = "  about %d min left" % round(rest / 60) if rest >= 90 else "  about %d s left" % (int(rest / 10 + 1) * 10)
+        if PROG_HOOK:
+            PROG_HOOK(self.label, i, n, pct, eta.strip())
+            return
         sys.stdout.write(f"\r  {self.label}: {i} / {n} ({pct} %){eta}" + " " * 10)
         sys.stdout.flush()
 
     def end(self):
-        if self.tty:
+        if PROG_HOOK:
+            PROG_HOOK(None, 0, 0, 0, "")
+        elif self.tty:
             sys.stdout.write("\r" + " " * 90 + "\r")
             sys.stdout.flush()
 
@@ -899,6 +915,29 @@ def tweak_job(job):
         f.flush()
         os.fsync(f.fileno())
     return ("ok", r, entry, fo.length, len(meshes), odd)
+
+
+def free_ram():
+    """Free (available) RAM in bytes; if not known 60 % of the installed RAM, else 4 GB."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    if IS_MAC:
+        try:
+            out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
+            page = int(re.search(r"page size of (\d+)", out).group(1))
+            pages = sum(int(re.search(rf"{k}:\s+(\d+)", out).group(1)) for k in ("Pages free", "Pages inactive", "Pages speculative"))
+            return pages * page
+        except Exception:
+            pass
+    try:
+        return int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * 0.6)
+    except (ValueError, OSError, AttributeError):
+        return 4 * 2**30
 
 
 def workers():
@@ -1850,13 +1889,17 @@ def dsf_write(path, s, w, defs, feats):
 
 
 def sh_ini_place(xp):
-    """Lists the hedgerow map above all simHeaven X-World packs: their forest exclusions would hide it otherwise."""
+    """Lists the hedgerow map above all simHeaven X-World packs and above Global Forests v2: their forest
+    exclusions would hide it otherwise. Without both (official maps only, 1.7): directly below the global
+    airports, so custom airports stay on top."""
     lines, nl = ini_read(xp)
     if lines is None:
         return False
     mine = f"SCENERY_PACK Custom Scenery/{SH_DIR}/"
     rest = [l for l in lines if not pack_line_is(l, SH_DIR)]
-    i = next((k for k, l in enumerate(rest) if re.search(r"(?i)^SCENERY_PACK(_DISABLED)?\s+(.*[/\\])?simHeaven_X-World(_|-Pro_(?!Library|Add-ons))", l)), None)
+    i = next((k for k, l in enumerate(rest) if re.search(r"(?i)^SCENERY_PACK(_DISABLED)?\s+(.*[/\\])?(simHeaven_X-World(_|-Pro_(?!Library|Add-ons))|Global_Forests)", l)), None)
+    if i is None:
+        i = next((k + 1 for k, l in enumerate(rest) if re.search(r"(?i)^SCENERY_PACK(_DISABLED)?\s+\*GLOBAL_AIRPORTS\*", l)), None)
     if i is None:
         i = next((k for k, l in enumerate(rest) if pack_line_is(l, KNICK_DIR)), None)
     if i is None:
@@ -1913,11 +1956,39 @@ HM_FILES = (
     ("bb", "hedgerow_map_bb.dat", "Brandenburg",
      "(c) Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz - InVeKoS Landschaftselemente BB (2026-11-07), dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)",
      "https://gdk.gdi-de.org/geonetwork/srv/api/records/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba"),
+    ("he", "hedgerow_map_he.dat", "Hessen",
+     "WIBank Hessen - Invekos Geodaten, Landschaftselemente 2025, CC BY 4.0",
+     "https://gdk.gdi-de.org/geonetwork/srv/api/records/75391928-8e98-3bb2-d341-99133a1cb7b5"),
+    ("th", "hedgerow_map_th.dat", "Thueringen",
+     "(c) GDI-Th - INSPIRE TH InVeKoS LPIS Landschaftselemente (TLLLR), CC BY 4.0",
+     "https://data.europa.eu/data/datasets/698a37a6-d765-4f12-bf8b-6a433aee888f"),
+    ("st", "hedgerow_map_st.dat", "Sachsen-Anhalt",
+     "Ministerium fuer Wirtschaft, Tourismus, Landwirtschaft und Forsten des Landes Sachsen-Anhalt - INSPIRE ST Bodenbedeckung InVeKoS, dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)",
+     "https://registry.gdi-de.org/id/de.st/mwl.lc"),
+    ("sl", "hedgerow_map_sl.dat", "Saarland",
+     "(c) GDI-SL 2026 - INSPIRE SL Bodenbedeckung Landschaftselemente, CC BY 4.0",
+     "https://gdk.gdi-de.org/geonetwork/srv/api/records/fab55608-b1af-4672-bbd6-4ddd44853ed2"),
     ("dk", "hedgerow_map_dk.dat", "Denmark",
      "Slots- og Kulturstyrelsen - Beskyttede sten- og jorddiger, CC0 1.0",
-     "https://arealdata.miljoeportal.dk/datasets/urn:dmp:ds:beskyttede-sten-og-jorddiger"))
-HM_CODES = ("HW", "HF", "HR", "HA", "AH", "AR", "AC")   # lines: Knick/hedge, field hedge, tree row, avenue;
-#                                                         areas: hedge, tree row, copse
+     "https://arealdata.miljoeportal.dk/datasets/urn:dmp:ds:beskyttede-sten-og-jorddiger"),
+    ("nl", "hedgerow_map_nl.dat", "Netherlands",
+     "CC-BY Kadaster 2026 - Basisregistratie Topografie (BRT) TOP10NL, CC BY 4.0; Basisregistratie Grootschalige Topografie (BGT), CC0 1.0",
+     "https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-brt-topnl"),
+    ("at", "hedgerow_map_at.dat", "Austria",
+     "Datenquelle: Agrarmarkt Austria (AMA) - INVEKOS Referenzflaechen 2026-1, Landschaftselemente, CC BY 4.0",
+     "https://geoportal.inspire.gv.at/metadatensuche/inspire/api/records/0edf9c82-b6cc-46ec-adf8-af6430801e33"),
+    ("fr", "hedgerow_map_fr.dat", "France",
+     "IGN - BD TOPO, theme haie (BD HAIE), last update 2026-04-27, Licence Ouverte 2.0 (etalab-2.0)",
+     "https://www.data.gouv.fr/datasets/675871b56e60265b46ab3564"),
+    ("gb", "hedgerow_map_gb.dat", "England and Wales (single trees)",
+     "Forestry Commission - National Trees Outside Woodland Map (England, (c) Forestry Commission copyright and/or database right 2025); Welsh Government - Trees Outside of Woodlands (Wales); Ordnance Survey - OS Open Built Up Areas (contains OS data (c) Crown copyright and database right 2026). Contains public sector information licensed under the Open Government Licence v3.0",
+     "https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072"))
+# official map file -> country key (the window can leave out the maps of a country: token 'x<key>' in the countries)
+HM_FILE_COUNTRY = {"sh": "de", "ni": "de", "nrw": "de", "by": "de", "bb": "de", "he": "de", "th": "de", "st": "de", "sl": "de",
+                   "dk": "dk", "nl": "bnl", "at": "at", "fr": "fr", "gb": "gb"}
+HM_CODES = ("HW", "HF", "HR", "HA", "AH", "AR", "AC", "TP", "TT", "AT")
+# lines: Knick/hedge, field hedge, tree row, avenue; areas: hedge, tree row, copse;
+# 1.7: single trees (one point each) TP countryside, TT town; area AT trees in town (TT and AT only with 'towns')
 HM_VPATH_HEDGE = "xp12_foresttweak/hedge_map.for"
 PRO_HEDGE_FAC = ("simheaven/ground/hedge_low.fac", "simheaven/ground/hedge_high.fac")
 PRO_HEDGE_FOR = ("simheaven/ground/hedge_low.for", "simheaven/ground/hedge_high.for")
@@ -1929,7 +2000,11 @@ COUNTRIES = (("de", "Germany", {47: (7, 13), 48: (7, 13), 49: (6, 13), 50: (5, 1
              ("dk", "Denmark", {54: (8, 12), 55: (8, 15), 56: (8, 12), 57: (8, 11)}),
              ("bnl", "Benelux", {49: (5, 6), 50: (2, 6), 51: (2, 6), 52: (3, 7), 53: (4, 7)}),
              ("at", "Austria", {46: (9, 16), 47: (9, 17), 48: (12, 17)}),
-             ("ch", "Switzerland", {45: (8, 9), 46: (5, 10), 47: (5, 10)}))
+             ("ch", "Switzerland", {45: (8, 9), 46: (5, 10), 47: (5, 10)}),
+             ("gb", "Great Britain", {49: (-7, -6), 50: (-6, 0), 51: (-6, 1), 52: (-6, 1), 53: (-5, 0), 54: (-4, -1),
+                                      55: (-4, -2)}),
+             ("fr", "France", {41: (8, 9), 42: (-2, 9), 43: (-2, 9), 44: (-2, 7), 45: (-2, 7), 46: (-3, 6), 47: (-5, 7),
+                               48: (-6, 8), 49: (-2, 8), 50: (1, 4), 51: (2, 2)}))
 CHOICE_NAMES = {"default": "original", "enhanced": "green hedges", "Knicks": "green hedges + hedgebanks (Knicks)"}
 
 
@@ -1973,14 +2048,9 @@ def hm_file(name):
     return None
 
 
-def hm_read(path):
-    """One hedge map file -> {tile: [(code, ints), ...]}; ints = E, N pairs in 0.1 m (EPSG 4647)."""
-    b = gzip.decompress(open(path, "rb").read())
-    if b[:8] != b"XFTHMAP1":
-        raise RuntimeError(f"hedge map: unknown file format: {os.path.basename(path)}")
-    nl = struct.unpack_from("<I", b, 8)[0]
-    tiles = {}
-    o = 16
+def _hm_lines(b, o, nl, tiles, only=None, sc=1):
+    """Lines of a hedge map (code, point count, zigzag varint deltas) -> tiles {tile: [(code, ints)]}; a line
+    goes to every tile its bounding box touches (only that tile if only is given). ints in 0.1 m."""
     for _ in range(nl):
         code = HM_CODES[b[o]]
         n, o = _varint(b, o + 1)
@@ -1989,8 +2059,8 @@ def hm_read(path):
         for _k in range(n):
             de, o = _varint(b, o)
             dn, o = _varint(b, o)
-            e += (de >> 1) ^ -(de & 1)
-            nn += (dn >> 1) ^ -(dn & 1)
+            e += ((de >> 1) ^ -(de & 1)) * sc
+            nn += ((dn >> 1) ^ -(dn & 1)) * sc
             ints.append(e)
             ints.append(nn)
         xs, ys = ints[0::2], ints[1::2]
@@ -2002,27 +2072,105 @@ def hm_read(path):
                 lats.append(la)
         for s in range(int(math.floor(min(lats))), int(math.floor(max(lats))) + 1):
             for w in range(int(math.floor(min(lons))), int(math.floor(max(lons))) + 1):
-                tiles.setdefault((s, w), []).append((code, ints))
+                if only is None or (s, w) == only:
+                    tiles.setdefault((s, w), []).append((code, ints))
     return tiles
+
+
+class HmTiles(dict):
+    """{tile: [(code, ints)]} of the hedge maps read whole, plus the blocks of large maps (XFTHMAP2) that are
+    only read when a tile is built: lazy {tile: [(path, offset, length, lines, points, scale)]}."""
+    def __init__(self):
+        super().__init__()
+        self.lazy = {}
+
+    def __iter__(self):
+        return iter(set(dict.keys(self)) | set(self.lazy))
+
+    def keys(self):
+        return set(dict.keys(self)) | set(self.lazy)
+
+    def __contains__(self, t):
+        return dict.__contains__(self, t) or t in self.lazy
+
+    def ref(self, t):
+        """What a tile needs, small enough to hand to a worker process; hm_resolve() turns it into the lines."""
+        return (dict.get(self, t, []), self.lazy.get(t, []))
+
+    def get(self, t, default=None):
+        if t not in self:
+            return default
+        return hm_resolve(self.ref(t), t)
+
+
+def hm_resolve(ref, t):
+    recs, blocks = ref
+    if not blocks:
+        return recs
+    out = list(recs)
+    for path, off, ln, nl, _npt, sc in blocks:
+        with open(path, "rb") as f:
+            f.seek(off)
+            z = f.read(ln)
+        if len(z) != ln:
+            raise RuntimeError(f"hedge map: file too short: {os.path.basename(path)}")
+        out += _hm_lines(gzip.decompress(z), 0, nl, {}, only=t, sc=sc).get(t, [])
+    return out
+
+
+def hm_read(path, into):
+    """One hedge map file into an HmTiles; ints = E, N pairs in 0.1 m (EPSG 4647).
+    XFTHMAP1: gzip, "XFTHMAP1", line count, point count, lines; read whole.
+    XFTHMAP2 (1.7): "XFTHMAP2", block count, scale (0 = 0.1 m, 10 = 1 m), index of 32 bytes per block (owner tile
+    south/west, touched tiles south0/west0/south1/west1 as int16, lines, points, offset, length), then the blocks
+    (gzip, lines as above). Only the index is read here."""
+    with open(path, "rb") as f:
+        head = f.read(16)
+        if head[:8] == b"XFTHMAP2":
+            nb, sc = struct.unpack_from("<II", head, 8)
+            sc = max(1, sc)
+            ix = f.read(32 * nb)
+            for i in range(nb):
+                _s, _w, s0, w0, s1, w1, nl, npt, off, ln = struct.unpack_from("<6hIIQI", ix, 32 * i)
+                for s in range(s0, s1 + 1):
+                    for w in range(w0, w1 + 1):
+                        into.lazy.setdefault((s, w), []).append((path, off, ln, nl, npt, sc))
+            return into
+    b = gzip.decompress(open(path, "rb").read())
+    if b[:8] != b"XFTHMAP1":
+        raise RuntimeError(f"hedge map: unknown file format: {os.path.basename(path)}")
+    for t, recs in _hm_lines(b, 16, struct.unpack_from("<I", b, 8)[0], {}).items():
+        dict.setdefault(into, t, []).extend(recs)
+    return into
+
+
+def hm_skip(countries):
+    """Countries whose official maps are left out (tokens 'x<key>', e.g. 'xde')."""
+    return sorted({c[1:] for c in countries or [] if re.match(r"^x[a-z]+$", c)})
+
+
+def hm_maps_present():
+    """1.7: the official hedge maps work without simHeaven too."""
+    return any(hm_file(name) for _key, name, _r, _a, _u in HM_FILES)
 
 
 _HM_CACHE = {}
 
 
-def hm_data(only=None):
-    """All hedge maps that come with the tool: ({tile: [(code, ints)]}, [keys of the files found])."""
-    if "all" in _HM_CACHE and only is None:
-        return _HM_CACHE["all"]
-    tiles, found = {}, []
-    for key, name, _region, _att, _url in HM_FILES:
+def hm_data(skip=()):
+    """The hedge maps that come with the tool (without the left-out countries): (HmTiles, [keys of the files])."""
+    key = " ".join(sorted(skip))
+    if key in _HM_CACHE:
+        return _HM_CACHE[key]
+    tiles, found = HmTiles(), []
+    for k, name, _region, _att, _url in HM_FILES:
         p = hm_file(name)
-        if not p or (only is not None and key not in only):
+        if not p or HM_FILE_COUNTRY.get(k) in skip:
             continue
-        found.append(key)
-        for t, recs in hm_read(p).items():
-            tiles.setdefault(t, []).extend(recs)
-    if only is None:
-        _HM_CACHE["all"] = (tiles, found)
+        found.append(k)
+        hm_read(p, tiles)
+    _HM_CACHE.clear()
+    _HM_CACHE[key] = (tiles, found)
     return tiles, found
 
 
@@ -2203,7 +2351,7 @@ def country_tiles(key):
 
 
 # ---- building
-def hm_build_tile(xp, s, w, recs, srcs, knick, path):
+def hm_build_tile(xp, s, w, recs, srcs, knick, path, towns=False):
     """One DSF tile. Returns (features from the official maps, simHeaven features taken over, source signature)."""
     g = TileGeo(s, w)
     rng = Lcg(s * 1000 + w)
@@ -2264,7 +2412,9 @@ def hm_build_tile(xp, s, w, recs, srcs, knick, path):
                     for i in range(0, len(ll), 250):
                         feats.append((1, P_POINT, ll[i:i + 250]))
                         n_map += 1
-    for code, d in (("AH", 0), ("AR", 1), ("AC", 1)):
+    for code, d in (("AH", 0), ("AR", 1), ("AC", 1), ("AT", 1)):
+        if code == "AT" and not towns:
+            continue
         for ints in lines[code]:
             ll = to_ll(ints)
             if d == 1 and near_rows(ll):
@@ -2273,9 +2423,24 @@ def hm_build_tile(xp, s, w, recs, srcs, knick, path):
             if r:
                 feats.append((d, P_AREA, r))
                 n_map += 1
-    # where the official maps have something: 20 m cells along every line and outline
+    # single trees (Trees Outside Woodland): one tree per point, sorted into 0.02 degree cells, 250 per feature
+    tp = []
+    for code in ("TP", "TT"):
+        if code == "TT" and not towns:
+            continue
+        for ints in lines[code]:
+            p = utm32_to_ll(ints[0] / 10.0, ints[1] / 10.0)
+            if p[0] < w or p[0] >= w + 1 or p[1] < s or p[1] >= s + 1:
+                continue
+            tp.append(((math.floor((p[1] - s) * 50) * 100 + math.floor((p[0] - w) * 50)) * 100000000 + len(tp), p))
+    tp.sort(key=lambda x: x[0])
+    tps = [p for _k, p in tp]
+    for i in range(0, len(tps), 250):
+        feats.append((1, P_POINT, tps[i:i + 250]))
+        n_map += 1
+    # where the official maps have something: 20 m cells along every line and outline (not the single trees)
     cov = set()
-    for code in HM_CODES:
+    for code in HM_CODES[:7]:
         for ints in lines[code]:
             ll = to_ll(ints)
             if code[0] == "A":
@@ -2330,7 +2495,7 @@ def hm_info(xp):
         return None
     if not text.startswith(SH_MARK):
         return None
-    out = {"choice": "Knicks", "countries": [], "tiles": {}, "version": "", "incomplete": False}
+    out = {"choice": "Knicks", "countries": [], "tiles": {}, "version": "", "incomplete": False, "maps": None}
     for l in text.splitlines():
         tok = l.split()
         if l.startswith(SH_MARK) and len(tok) > 6:
@@ -2341,6 +2506,8 @@ def hm_info(xp):
             out["countries"] = tok[1:]
         elif tok[:1] == ["incomplete"]:
             out["incomplete"] = True
+        elif tok[:1] == ["maps"]:
+            out["maps"] = dict(t.split(":", 1) for t in tok[1:] if ":" in t)
         elif tok[:1] == ["tile"] and len(tok) >= 3:
             out["tiles"][(int(tok[1]), int(tok[2]))] = tok[3] if len(tok) > 3 else ""
     return out
@@ -2348,26 +2515,41 @@ def hm_info(xp):
 
 def hm_plan(xp, choice, countries):
     """Tiles to build: all tiles of the official maps, with X-WORLD Pro also its tiles in the Knick areas
-    (for hedgebanks) and in the chosen countries."""
-    data_tiles = set(hm_data()[0])
+    (for hedgebanks) and in the chosen countries. Countries left out with 'x<key>' lose their maps and their
+    Pro tiles."""
+    skip = hm_skip(countries)
+    data_tiles = set(hm_data(skip)[0])
     pro = hm_pro_tiles(xp)
     want = set()
     if choice == "Knicks":
         want |= KNICK_TILES
     for c in countries:
-        want |= (pro if c == "all" else country_tiles(c))
-    return data_tiles | (pro & want), data_tiles
+        if c == "all":
+            want |= pro
+        elif not c.startswith("x"):
+            want |= country_tiles(c)
+    want &= pro
+    if skip and "all" not in countries:
+        ex = set()
+        for k in skip:
+            ex |= country_tiles(k)
+        for c in countries:
+            if not c.startswith("x"):
+                ex -= country_tiles(c)
+        want -= ex
+    return data_tiles | want, data_tiles
 
 
 def _hm_job(job):
-    xp, s, w, recs, srcs, knick, path = job
-    return (s, w) + tuple(hm_build_tile(xp, s, w, recs, srcs, knick, path))
+    xp, s, w, ref, srcs, knick, path, towns = job
+    return (s, w) + tuple(hm_build_tile(xp, s, w, hm_resolve(ref, (s, w)), srcs, knick, path, towns))
 
 
 def hm_write_info(d, choice, countries, tiles, sigs, done):
     """hedgerow_map.txt: settings and built tiles. While building it is marked incomplete and lists only the
     tiles finished so far, so an interrupted build goes on where it stopped."""
-    info = [f"{SH_MARK} {VERSION} - do not edit", f"choice {choice}", "countries " + " ".join(countries)]
+    info = [f"{SH_MARK} {VERSION} - do not edit", f"choice {choice}", "countries " + " ".join(countries),
+            "maps " + " ".join(f"{k}:{v}" for k, v in hm_map_sig().items())]
     if not done:
         info.append("incomplete")
     info += [f"tile {s} {w} {sigs.get((s, w), '')}" for (s, w) in tiles if done or (s, w) in sigs]
@@ -2382,7 +2564,8 @@ def hm_build(xp, choice, countries, only=None, lib=None):
     d = sh_pack(xp)
     os.makedirs(d, exist_ok=True)
     say("  Reading the hedge maps ...")
-    data, found = hm_data()
+    data, found = hm_data(hm_skip(countries))
+    towns = "towns" in countries
     srcs = hm_sources(xp)
     tiles = sorted(hm_plan(xp, choice, countries)[0])
     info0 = hm_info(xp) or {}
@@ -2403,15 +2586,21 @@ def hm_build(xp, choice, countries, only=None, lib=None):
         knick_write(xp, lib[0], lib[1], kmap=True, built=tset, choice=choice)
     sh_ini_place(xp)
     total = kept_all = 0
-    jobs = ((xp, s, w, data.get((s, w), []), srcs, choice == "Knicks" and (s, w) in KNICK_TILES,
-             os.path.join(d, "Earth nav data", *tile_rel(s, w))) for (s, w) in todo)
+    jobs = ((xp, s, w, data.ref((s, w)), srcs, choice == "Knicks" and (s, w) in KNICK_TILES,
+             os.path.join(d, "Earth nav data", *tile_rel(s, w)), towns) for (s, w) in todo)
     pr = Progress("Hedge tiles", len(todo))
     pool = None
     last = time.time()
+    # 1.7: RAM per tile about 300 MB + 360 bytes per map point (the densest tile in England needs about 6 GB);
+    # as many workers as 75 % of the free RAM allows for the largest tile, at least one
+    need = max([300 * 2**20 + 360 * sum(b[4] for b in data.lazy.get(t, [])) for t in todo] or [0])
+    n_work = max(1, min(workers(), int(free_ram() * 0.75 // max(1, need))))
+    if len(todo):
+        tlog(f"hedge overlay: {n_work} workers (largest tile about {need / 2**30:.1f} GB RAM, {free_ram() / 2**30:.1f} GB free)")
     try:
-        if workers() > 1 and len(todo) > 8:
+        if n_work > 1 and len(todo) > 8:
             try:
-                pool = multiprocessing.Pool(workers(), initializer=_worker_init)
+                pool = multiprocessing.Pool(n_work, initializer=_worker_init)
                 results = pool.imap_unordered(_hm_job, jobs, chunksize=1)
             except (OSError, ImportError, ValueError):
                 pool = None
@@ -2491,12 +2680,23 @@ def hedge_hint(xp):
         return "building was interrupted - run Check & repair [4] to finish it"
     ch = hm_changed(xp)
     if ch:
-        return f"simHeaven changed since they were built ({len(ch)} tiles) - run Check & repair [4]"
+        return f"hedge maps or simHeaven changed since they were built ({len(ch)} tiles) - run Check & repair [4]"
     return ""
 
 
+def hm_map_sig():
+    """Official map files that come with the tool and their sizes {key: size} (kept in hedgerow_map.txt)."""
+    out = {}
+    for k, name, _r, _a, _u in HM_FILES:
+        p = hm_file(name)
+        if p:
+            out[k] = str(os.path.getsize(p))
+    return out
+
+
 def hm_changed(xp):
-    """Tiles whose simHeaven source changed since they were built (e.g. after a simHeaven update)."""
+    """Tiles whose simHeaven source changed since they were built (e.g. after a simHeaven update), and (1.7) the
+    built tiles of the countries whose official map file is new, changed or gone (e.g. after a tool update)."""
     info = hm_info(xp)
     if not info:
         return set()
@@ -2511,6 +2711,15 @@ def hm_changed(xp):
                 now.append(f"{os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(p))))}:{stt.st_size}:{int(stt.st_mtime)}")
         if ";".join(now) != sig:
             out.add((s, w))
+    now, old = hm_map_sig(), info.get("maps")
+    for k in set(now) | set(old or {}):
+        if old is not None and now.get(k) == old.get(k):
+            continue
+        if old is None and k not in now:
+            continue
+        c = HM_FILE_COUNTRY.get(k)
+        if c:
+            out |= country_tiles(c) & set(info["tiles"])
     return out
 
 
@@ -2889,13 +3098,16 @@ def offer_free_off(xp, det):
     return hm_detect(xp)
 
 
-def choose_settings(xp, targets, quick=False):
+def choose_settings(xp, targets, quick=False, preset=None, plan_only=False):
     """quick: recommended settings without the three steps (tree spacing 0.7, height 0.7, hedgebanks,
-    with X-WORLD Pro all countries that have Pro tiles); the summary is still shown for confirmation."""
-    if blocked_by_xplane():
+    with X-WORLD Pro all countries that have Pro tiles); the summary is still shown for confirmation.
+    preset {'fac', 'h', 'hedges', 'countries', 'forest_src'}: settings chosen in the browser window instead of the steps.
+    plan_only: only work out what would change and return it (live preview of the window); nothing is asked or changed."""
+    if not plan_only and blocked_by_xplane():
         return
     was_off = switched_off(xp)
-    ensure_tweak_active(xp, targets)
+    if not plan_only:
+        ensure_tweak_active(xp, targets)
     # state read at the start (or by Status) is still valid when nothing was changed since then
     st = _ST_CACHE[0]
     if was_off or not st:
@@ -2904,9 +3116,10 @@ def choose_settings(xp, targets, quick=False):
     cur_x, cur_h, cur_hp = st["x"], st["h"], st["hp"]
     hfiles, hstate, hlog = hedge_overview(xp)
     k_on, k_h, k_hp = knick_info(xp)
-    det = offer_free_off(xp, hm_detect(xp))
+    det = hm_detect(xp) if plan_only else offer_free_off(xp, hm_detect(xp))
     has_sh = bool(hfiles or det["pro"] or det["free"])
-    hchoice = hedge_choice_state(xp, hstate) if has_sh else "default"
+    can_hedge = has_sh or hm_maps_present()      # 1.7: the official hedge maps work without simHeaven too
+    hchoice = hedge_choice_state(xp, hstate) if can_hedge else "default"
     info = hm_info(xp)
     cur_c = info["countries"] if info else []
     has_gf = any(rel(xp, t).startswith("Custom Scenery/") for t in targets)
@@ -2919,12 +3132,20 @@ def choose_settings(xp, targets, quick=False):
     if quick:
         say()
         say("  Recommended setup: tree spacing Dense (0.7), tree height Smaller (0.7)"
-            + (", green hedges + hedgebanks (Knicks)" if has_sh else ""))
+            + (", hedges and Knicks" if can_hedge else ""))
         fac, hf = DEFAULT_FAC, DEFAULT_HEIGHT
-        if has_sh:
+        if can_hedge:
             want_h = "Knicks"
             if det["pro"]:
                 want_c = [o[0] for o in pro_countries(xp)]
+    elif preset:
+        fac, hf = float(preset["fac"]), float(preset["h"])
+        if can_hedge:
+            want_h = preset["hedges"]
+            if want_h != "default":
+                want_c = list(preset.get("countries") or [])
+        if fs_cur and preset.get("forest_src"):
+            want_fs = fs_want(fs, preset["forest_src"])
     else:
         say()
         say("  Nothing is changed until you confirm at the end.")
@@ -2936,12 +3157,12 @@ def choose_settings(xp, targets, quick=False):
         hf = ask_height(cur_h, tweaked)
         say()
         say()
-        if has_sh:
+        if can_hedge:
             want_h = ask_hedges(hchoice)
             if det["pro"] and want_h != "default":
                 want_c = ask_countries(xp, cur_c)
         else:
-            say(f"  Step 3/{STEP_N[0]}  Hedges   skipped - simHeaven X-World not installed")
+            say(f"  Step 3/{STEP_N[0]}  Hedges   skipped - no official hedge map and no simHeaven X-World for your scenery")
         if fs_cur:
             say()
             say()
@@ -2956,8 +3177,16 @@ def choose_settings(xp, targets, quick=False):
     forest_change = rebuild or refresh or (not tweaked and (fac, hf) != (1.0, 1.0))
     overlay_on = want_h != "default"
     if not det["pro"]:
-        want_c = []
+        want_c = [c for c in want_c if c.startswith("x") or c == "towns"]   # without Pro only the left-out maps and 'towns' count
     changed = set(hm_changed(xp)) if (info and overlay_on) else set()
+    if info and overlay_on:
+        # official maps of a country switched on or off: rebuild the tiles of that country (border tiles too)
+        s0, s1 = set(hm_skip(info["countries"])), set(hm_skip(want_c))
+        for k in s0 ^ s1:
+            changed |= country_tiles(k)
+        # 1.7: trees in towns (token 'towns') switched on or off: rebuild the tiles with such trees (Great Britain)
+        if ("towns" in info["countries"]) != ("towns" in want_c):
+            changed |= country_tiles("gb")
     # tiles the plan wants that are not built (or built ones it does not want), e.g. after an earlier version
     plan_diff = False
     if info and overlay_on and info.get("version") == VERSION and info["choice"] == want_h:
@@ -2967,8 +3196,10 @@ def choose_settings(xp, targets, quick=False):
                                      or sorted(info["countries"]) != sorted(want_c) or bool(changed) or plan_diff)
     lib_change = overlay_on and (not k_on or (k_h, k_hp) != (hf, hp) or knick_lib_version(xp) != VERSION
                                  or hchoice != want_h or overlay_change)
-    hedge_change = has_sh and (want_h != hchoice or overlay_change or lib_change)
+    hedge_change = can_hedge and (want_h != hchoice or overlay_change or lib_change)
     hedge_need = 0
+    plan_tiles = plan_new = 0
+    plan_sec = 0.0
     say()
     say()
     say("  Summary")
@@ -2983,7 +3214,7 @@ def choose_settings(xp, targets, quick=False):
         say(f"  Forests   {now}  ->  {format_forest(fac, hf, hp)}")
     else:
         say(f"  Forests   {now}  (unchanged)")
-    if has_sh:
+    if can_hedge:
         if want_h != hchoice:
             say(f"  Hedges    {CHOICE_NAMES[hchoice]}  ->  {CHOICE_NAMES[want_h]}")
         elif lib_change and want_h == "Knicks" and (k_h, k_hp) != (hf, hp) and k_on:
@@ -2993,6 +3224,9 @@ def choose_settings(xp, targets, quick=False):
         if det["pro"] and overlay_on:
             names = "all" if "all" in want_c else ", ".join(n for k, n, _r in COUNTRIES if k in want_c) or "none"
             say(f"  Countries {names} (X-WORLD Pro)")
+        skip_n = [n for k, n, _r in COUNTRIES if k in hm_skip(want_c)]
+        if overlay_on and skip_n:
+            say(f"  Official hedge maps left out: {', '.join(skip_n)}")
     if fs_cur:
         say(f"  Forests from  {fs_text(fs_cur)}" + (f"  ->  {fs_text(want_fs)}" if fs_change else "  (unchanged)"))
     say()
@@ -3008,10 +3242,17 @@ def choose_settings(xp, targets, quick=False):
         new_t = plan if full else (plan - set(info["tiles"])) | (changed & plan)
         n_d = len(new_t & set(data_tiles))
         n_p = len(new_t) - n_d
-        hedge_need = int((n_d * 2.7 + n_p * 1.3) * 2**20)
+        # large maps (France, Great Britain): per tile about 6 bytes per map line (single trees) plus 12 bytes per
+        # further point (hedge lines, areas), and 1/4000 s (one core) per map line on top
+        lz = hm_data(hm_skip(want_c))[0].lazy
+        big = sum(b[3] for t in new_t for b in lz.get(t, []))
+        big_p = sum(b[4] for t in new_t for b in lz.get(t, []))
+        hedge_need = int((n_d * 2.7 + n_p * 1.3) * 2**20) + big * 6 + max(0, big_p - big) * 12
+        sec = (n_d * 15 + n_p * 2 + big / 4000) / max(1, speedup())
+        plan_tiles, plan_new, plan_sec = len(plan), n_new, sec
         size = f"{hedge_need / 2**30:.1f} GB" if hedge_need >= 2**30 else f"{max(1, round(hedge_need / 2**20))} MB"
         if n_new:
-            say(f"    {len(plan):>6} hedge tiles       {n_new} to build, {time_range(n_d * 15 + n_p * 2)}, up to about {size}")
+            say(f"    {len(plan):>6} hedge tiles       {n_new} to build, {time_range(sec)}, up to about {size}")
         else:
             say(f"    {len(plan):>6} hedge tiles       up to date")
         say("         1 tweak library     hedge types for all four seasons")
@@ -3026,6 +3267,16 @@ def choose_settings(xp, targets, quick=False):
             say(f"    {len(fs_on):>6} simHeaven forest packs switched on in scenery_packs.ini (backup kept)")
         if fs_move:
             say("         1 Global Forests v2 moved below the simHeaven forest packs (backup kept)")
+    if plan_only:
+        pn, pt = 0, 0.0
+        if forest_change:
+            if hf < 1.0:
+                pn = int(sum(os.path.getsize(f) for f in get_files(targets)) * 0.35)
+            pt = estimate(st, hf, rebuild)
+        return {"nothing": not forest_change and not hedge_change and not fs_change, "forest": forest_change,
+                "files": st["files"], "hedge": hedge_change, "tiles": plan_tiles, "new_tiles": plan_new,
+                "fs": fs_change, "fs_off": len(fs_off), "fs_on": len(fs_on), "fs_move": bool(fs_move),
+                "sec": pt + plan_sec, "bytes": pn + hedge_need}
     if not forest_change and not hedge_change and not fs_change:
         say("    nothing")
         return
