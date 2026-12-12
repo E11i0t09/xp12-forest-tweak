@@ -109,7 +109,7 @@ Some antivirus programs flag a temporary file when the tool starts. False positi
 | `setup/` | Inno Setup script of the Windows setup |
 | `macOS/`, `Linux/` | tool, browser window, start file |
 | `FlyWithLua/` | in-sim window |
-| `data/` | official maps + `DATA_LICENSES.txt` (France and Great Britain only in the downloads: over GitHub's 100 MB limit) |
+| `data/` | official maps + `DATA_LICENSES.txt` (Austria, France and Great Britain only in the downloads: too large for the repository) |
 
 ## Credits
 
