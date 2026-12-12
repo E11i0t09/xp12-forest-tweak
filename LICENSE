@@ -23,8 +23,8 @@ changes in data/DATA_LICENSES.txt):
                         und Hamburg. CC BY 4.0
   hedgerow_map_by.dat   Bayerisches Staatsministerium fuer Ernaehrung, Landwirtschaft, Forsten und Tourismus -
                         InVeKoS Landschaftselemente. CC BY 4.0
-  hedgerow_map_bb.dat   (c) Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz
-                        (Brandenburg) - InVeKoS Landschaftselemente BB. Datenlizenz Deutschland - Namensnennung -
+  hedgerow_map_bb.dat   (c)MLEUV, dl-de/by-2-0, Daten veraendert - Ministerium fuer Land- und
+                        Ernaehrungswirtschaft, Umwelt und Verbraucherschutz (Brandenburg) - InVeKoS Landschaftselemente BB. Datenlizenz Deutschland - Namensnennung -
                         Version 2.0 (dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0)
   hedgerow_map_nrw.dat  Land NRW - Landschaftselemente in NRW (retrieved 2026-11-07). dl-de/by-2-0
                         (https://www.govdata.de/dl-de/by-2-0)
@@ -37,7 +37,7 @@ changes in data/DATA_LICENSES.txt):
   hedgerow_map_dk.dat   Slots- og Kulturstyrelsen - Beskyttede sten- og jorddiger. CC0 1.0
                         (https://creativecommons.org/publicdomain/zero/1.0/)
   hedgerow_map_nl.dat   CC-BY Kadaster 2026 - Basisregistratie Topografie (BRT) TOP10NL. CC BY 4.0;
-                        Basisregistratie Grootschalige Topografie (BGT). CC0 1.0
+                        Kadaster, Basisregistratie Grootschalige Topografie (BGT). CC BY 4.0
   hedgerow_map_at.dat   Datenquelle: Agrarmarkt Austria (AMA) - INVEKOS Referenzflaechen 2026-1,
                         Landschaftselemente. CC BY 4.0
   hedgerow_map_fr.dat   IGN - BD TOPO, theme haie (BD HAIE), last update 2026-04-27. Licence Ouverte 2.0

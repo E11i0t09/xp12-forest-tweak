@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.7.0
-- **Hedges without simHeaven:** the official hedge maps now work in plain X-Plane too. With simHeaven, its hedges fill the gaps as before.
+- **3D hedges without simHeaven:** hedges, tree rows and copses are placed from official maps and drawn with X-Plane's own trees, so plain X-Plane gets them too. With simHeaven, its hedges are added in regions without such maps.
 - **Many new regions:** Hesse, Thuringia, Saxony-Anhalt and Saarland (11 German states now), the Netherlands, Austria, all of France, and single trees, groups of trees and small woods in England and Wales. Each country can be switched on or off on a map.
 - **Trees in towns** (England and Wales, optional): street trees and small woods inside towns and villages. Off by default.
 - **New window in three steps** (Windows): forests, hedges & trees, review & apply. A side panel shows what is active now, what *Apply* will change and how long it takes.
