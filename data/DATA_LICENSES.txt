@@ -1,16 +1,24 @@
-XP12 Forest Tweak - hedge map data files and their licenses
+XP12 Forest Tweak 1.7.0 - map data files and their licenses
 ===========================================================
 
-The hedge map files (hedgerow_map_*.dat) contain only the outlines and the type
-(hedge / hedgebank, tree row, copse) of the official data below, converted into a
-compact format. The data files are NOT under the tool license (CC BY-NC-SA 4.0):
-each one keeps the license of its source. Changes for all files: only geometry and
-type kept, all other attributes removed, coordinates converted to ETRS89 / UTM 32N
-(EPSG:4647) rounded to 0.1 m, written in a compact binary format. Denmark: stone
-walls (Stendige = Ja) left out. Agricultural data: only hedges (HK), tree rows (BR)
-and field copses (FH) kept. In X-Plane the data is turned into forest strips and
-tree rows on your computer.
+The map files (hedgerow_map_*.dat) contain only the geometry and the type (hedge /
+hedgebank, tree row, copse, single tree) of the official data below, converted into a
+compact format. The data files are NOT under the tool license (CC BY-NC-SA 4.0): each
+one keeps the license of its source.
 
+Changes for all files: only geometry and type kept, all other attributes removed,
+coordinates converted to ETRS89 / UTM 32N (EPSG:4647) rounded to 0.1 m (files of 1.7:
+1 m), written in a compact binary format. Lines that meet end to end were joined and lines simplified to
+1 m where noted. Denmark: stone walls (Stendige = Ja) left out. German agricultural
+data: only hedges (HK), tree rows (BR) and field copses (FH) kept; Sachsen-Anhalt has
+no type in its data, there the shape decides (see below). In X-Plane the data
+is turned into hedges, tree rows, copses and single trees on your computer.
+
+The data providers do not endorse this project. No warranty for the data.
+
+
+GERMANY
+-------
 hedgerow_map_sh.dat - Schleswig-Holstein
   Source : Landesamt fuer Umwelt des Landes Schleswig-Holstein (LLUR SH),
            Biotopkartierung SH4 - Alleen, Knicks, Feldhecken und Baumreihen (2023)
@@ -22,44 +30,144 @@ hedgerow_map_ni.dat - Niedersachsen, Bremen, Hamburg
            Landschaftselemente in Niedersachsen, Bremen und Hamburg (InVeKoS)
   Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
   Dataset: https://inspire-geoportal.ec.europa.eu/srv/api/records/c0f447eb-151b-42a7-bdd0-e99b1062f67c
-  Service: https://sla.niedersachsen.de/agrarfoerderung/agrar_ref_inspire/wfs
   Retrieved: 2026-11-07
-
-hedgerow_map_by.dat - Bayern
-  Source : Bayerisches Staatsministerium fuer Ernaehrung, Landwirtschaft, Forsten und Tourismus
-           InVeKoS LPIS - Landschaftselemente (INSPIRE-WFS BY LPIS)
-  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
-  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/2bf51905-de03-4a56-93c4-1bea034b3a4d
-  Service: https://gdiserv.bayern.de/srv66381/services/invekos_lpis-wfs
-  Retrieved: 2026-11-07
-
-hedgerow_map_bb.dat - Brandenburg
-  Source : (c) Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz
-           (Brandenburg), InVeKoS Landschaftselemente BB (Digitales Feldblockkataster)
-  Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
-           https://www.govdata.de/dl-de/by-2-0
-  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba
-  Service: https://inspire.brandenburg.de/services/lcv_dfbk_lf_wfs
-  Retrieved: 2026-11-07   The data has been changed (see above).
 
 hedgerow_map_nrw.dat - Nordrhein-Westfalen
   Source : Land NRW (Landwirtschaftskammer NRW), Landschaftselemente in NRW
   Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
            https://www.govdata.de/dl-de/by-2-0
   Dataset: https://ckan.open.nrw.de/dataset/landschaftselemente-in-nrw-geo-nrw
-  File   : https://www.opengeodata.nrw.de/produkte/umwelt_klima/bodennutzung/landwirtschaft/LFK-ALE_EPSG25832_Shape.zip
   Retrieved: 2026-11-07   The data has been changed (see above).
 
-hedgerow_map_dk.dat - Denmark
+hedgerow_map_by.dat - Bayern
+  Source : Bayerisches Staatsministerium fuer Ernaehrung, Landwirtschaft, Forsten und Tourismus
+           InVeKoS LPIS - Landschaftselemente
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/2bf51905-de03-4a56-93c4-1bea034b3a4d
+  Retrieved: 2026-11-07
+
+hedgerow_map_bb.dat - Brandenburg
+  Source : (c) Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz
+           (Brandenburg), InVeKoS Landschaftselemente BB
+  Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
+           https://www.govdata.de/dl-de/by-2-0
+  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba
+  Retrieved: 2026-11-07   The data has been changed (see above).
+
+hedgerow_map_he.dat - Hessen
+  Source : WIBank (Wirtschafts- und Infrastrukturbank Hessen) - Invekos Geodaten,
+           Landschaftselemente 2025 (Landwirtschaftliche Geofachdaten von Hessen)
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/75391928-8e98-3bb2-d341-99133a1cb7b5
+  Service: https://inspire-geo.ibykus.net/geoserver/lawi/wfs (layer "Landschaftselemente 2025")
+  Retrieved: 2026-12-12
+
+hedgerow_map_th.dat - Thueringen
+  Source : (c) GDI-Th - INSPIRE TH InVeKoS LPIS Landschaftselement
+           (Thueringer Landesamt fuer Landwirtschaft und Laendlichen Raum, TLLLR)
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://data.europa.eu/data/datasets/698a37a6-d765-4f12-bf8b-6a433aee888f
+  Retrieved: 2026-12-12
+
+hedgerow_map_st.dat - Sachsen-Anhalt
+  Source : Ministerium fuer Wirtschaft, Tourismus, Landwirtschaft und Forsten des Landes
+           Sachsen-Anhalt - INSPIRE ST Bodenbedeckung InVeKoS (Landschaftselemente)
+  Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
+           https://www.govdata.de/dl-de/by-2-0
+  Dataset: https://registry.gdi-de.org/id/de.st/mwl.lc
+  Retrieved: 2026-12-12   The data has been changed (see above). The source has no type of
+           element: narrow areas (mean width below 15 m) are taken as hedges, wider ones as
+           copses, round ones (ponds, wet spots) are left out.
+
+hedgerow_map_sl.dat - Saarland
+  Source : (c) GDI-SL 2026 - INSPIRE SL Bodenbedeckung Landschaftselemente
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/fab55608-b1af-4672-bbd6-4ddd44853ed2
+  Retrieved: 2026-12-12
+
+  Not included: Baden-Wuerttemberg, Sachsen, Mecklenburg-Vorpommern, Rheinland-Pfalz (no
+  open data with landscape elements found). There the OpenStreetMap hedges of simHeaven
+  are used if you have it.
+
+
+DENMARK
+-------
+hedgerow_map_dk.dat
   Source : Slots- og Kulturstyrelsen, Beskyttede sten- og jorddiger (via Danmarks Miljoeportal)
-  Licence: CC0 1.0 (no attribution required, given anyway)  https://creativecommons.org/publicdomain/zero/1.0/
+  Licence: CC0 1.0 (no attribution required, given anyway)
+           https://creativecommons.org/publicdomain/zero/1.0/
   Dataset: https://arealdata.miljoeportal.dk/datasets/urn:dmp:ds:beskyttede-sten-og-jorddiger
   Retrieved: 2026-11-07
 
-Not included in the tool:
+
+FRANCE
+------
+hedgerow_map_fr.dat
+  Source : IGN (Institut national de l'information geographique et forestiere) -
+           BD TOPO, theme haie (BD HAIE), last update 2026-04-27
+  Licence: Licence Ouverte / Open Licence 2.0 (Etalab)
+           https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+  Dataset: https://www.data.gouv.fr/datasets/bd-haie
+  Service: https://data.geopf.fr/wfs/ows  (layer BDTOPO_V3:haie)
+  Retrieved: 2026-12-11   Changes: pieces meeting end to end joined, simplified to 1 m.
+
+
+GREAT BRITAIN (England and Wales)
+---------------------------------
+hedgerow_map_gb.dat
+  Contains public sector information licensed under the Open Government Licence v3.0.
+  https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+  England: Forestry Commission - National Trees Outside Woodland Map V1
+           (c) Forestry Commission copyright and/or database right 2025. All rights reserved.
+           Dataset: https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072
+  Wales  : Welsh Government - Trees Outside of Woodlands (created by Forest Research, 2026)
+           Dataset: https://datamap.gov.wales/layers/geonode:tow_wales
+  Towns  : Ordnance Survey - OS Open Built Up Areas
+           Contains OS data (c) Crown copyright and database right 2026
+           https://api.os.uk/downloads/v1/products/BuiltUpAreas
+  Retrieved: 2026-12-11/12
+  Changes: canopy outlines turned into trees (lone tree: one tree at its centre; group of
+  trees: one tree per 40 m2 of canopy), small woodland outlines simplified to 1 m,
+  'NFI OHC' left out, marked as in town / not in town using OS Open Built Up Areas,
+  coordinates converted with the OSTN15 transformation of Ordnance Survey.
+
+
+NETHERLANDS
+-----------
+hedgerow_map_nl.dat
+  Source : CC-BY Kadaster - Basisregistratie Topografie (BRT), TOP10NL  (year of publication: 2026)
+           (tree rows 'bomenrij', hedges 'heg, haag', single trees 'boom')
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-brt-topnl
+  Source : Basisregistratie Grootschalige Topografie (BGT), begroeidterreindeel 'houtwal'
+  Licence: CC0 1.0 (no attribution required, given anyway)
+           https://creativecommons.org/publicdomain/zero/1.0/
+  Service: https://api.pdok.nl/lv/bgt/ogc/v1 (bulk export), only current objects
+  Retrieved: 2026-12-12   Changes: wooded banks simplified to 1 m.
+
+
+AUSTRIA
+-------
+hedgerow_map_at.dat
+  Source : Datenquelle: Agrarmarkt Austria (AMA) - INVEKOS Referenzflaechen Oesterreich 2026-1,
+           Landschaftselemente (LSE Flaeche, LSE Punkt)
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://geoportal.inspire.gv.at/metadatensuche/inspire/api/records/0edf9c82-b6cc-46ec-adf8-af6430801e33
+  Retrieved: 2026-12-12   Changes: areas sorted into hedge or copse by their shape (mean width
+           below 15 m: hedge), simplified to 1 m; coordinates converted with the BEV grid
+           AT_GIS_GRID (MGI to ETRS89).
+
+
+MAPS IN THE WINDOW
+------------------
+  Country and state outlines: Made with Natural Earth (public domain).
+  https://www.naturalearthdata.com
+
+
+NOT INCLUDED IN THE TOOL
+------------------------
   simHeaven X-World / X-WORLD Pro and OpenStreetMap data (ODbL, (c) OpenStreetMap
   contributors) and Laminar Research files are only read on your computer; nothing of
   them is part of the tool. The scenery the tool builds from them is for use on your
   computer only - do not share it.
-
-The data providers do not endorse this project. No warranty for the data.
