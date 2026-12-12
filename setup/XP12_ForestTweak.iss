@@ -6,8 +6,11 @@
 ; Build: build_setup.bat (needs Inno Setup 7). Folder layout: this file in setup\, the tool files one level up
 ; (Windows\, data\, FlyWithLua\, LICENSE).
 
-#define AppVer "1.6.1"
+#define AppVer "1.7.0"
 #define PS "{sys}\WindowsPowerShell\v1.0\powershell.exe"
+; 1.7: the window is started through conhost.exe with a hidden console, so no PowerShell window stays open
+; (Windows Terminal as default terminal ignores -WindowStyle)
+#define CH "{sys}\conhost.exe"
 
 [Setup]
 AppId={{6F3B2C1E-8A44-4D5B-9C2E-5E11F0A70912}
@@ -19,6 +22,9 @@ AppPublisherURL=https://github.com/E11i0t09/xp12-forest-tweak
 AppSupportURL=https://github.com/E11i0t09/xp12-forest-tweak/issues
 AppUpdatesURL=https://github.com/E11i0t09/xp12-forest-tweak/releases
 PrivilegesRequired=lowest
+; 1.7: 64-bit mode, so {sys} is the real System32 (conhost.exe exists only there, not in SysWOW64)
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 DefaultDirName={code:GetDefaultDir}
 UsePreviousAppDir=yes
 DisableDirPage=yes
@@ -87,12 +93,12 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Source: "forest.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{code:XPDir}\Forest Tweak"; Filename: "{#PS}"; Parameters: "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Comment: "XP12 Forest Tweak"
-Name: "{userprograms}\XP12 Forest Tweak"; Filename: "{#PS}"; Parameters: "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Tasks: startmenu
-Name: "{userdesktop}\XP12 Forest Tweak"; Filename: "{#PS}"; Parameters: "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Tasks: desktopicon
+Name: "{code:XPDir}\Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Comment: "XP12 Forest Tweak"
+Name: "{userprograms}\XP12 Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Tasks: startmenu
+Name: "{userdesktop}\XP12 Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{#PS}"; Parameters: "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; Description: "{cm:RunNow}"; Flags: postinstall nowait skipifsilent
+Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; Description: "{cm:RunNow}"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\installed_by_setup.txt"
@@ -264,7 +270,7 @@ begin
   XP := ExtractFileDir(ExtractFileDir(App));
   if TweakActive(XP) and FileExists(App + '\XP12_ForestTweak_Gui.ps1') then
     case MsgBox(CustomMessage('RestoreQ'), mbConfirmation, MB_YESNOCANCEL) of
-      IDYES: Exec(ExpandConstant('{#PS}'), '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File "' + App + '\XP12_ForestTweak_Gui.ps1" -UninstallRestore', App, SW_SHOWMINIMIZED, ewWaitUntilTerminated, RC);
+      IDYES: Exec(ExpandConstant('{#CH}'), '"' + ExpandConstant('{#PS}') + '" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + App + '\XP12_ForestTweak_Gui.ps1" -UninstallRestore', App, SW_HIDE, ewWaitUntilTerminated, RC);
       IDCANCEL: Result := False;
     end;
 end;
