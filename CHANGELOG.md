@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+- **Hedges without simHeaven:** the official hedge maps now work in plain X-Plane too. With simHeaven, its hedges fill the gaps as before.
+- **Many new regions:** Hesse, Thuringia, Saxony-Anhalt and Saarland (11 German states now), the Netherlands, Austria, all of France, and single trees, groups of trees and small woods in England and Wales. Each country can be switched on or off on a map.
+- **Trees in towns** (England and Wales, optional): street trees and small woods inside towns and villages. Off by default.
+- **New window in three steps** (Windows): forests, hedges & trees, review & apply. A side panel shows what is active now, what *Apply* will change and how long it takes.
+- **macOS and Linux get the same window**, it opens in your web browser. The keyboard menu is still there.
+- **Faster:** building hedges and smaller 3D trees uses several CPU cores, and adapts to the memory of your computer.
+- **Updates with new maps** only build what is new; tiles you already have stay as they are.
+- Custom airports stay on top: the hedges are placed below them in the scenery order.
+- The map files are smaller than before, but the download is bigger because of the new countries (England and France alone are about 750 MB).
+
 ## 1.6.1
 - **Forests from simHeaven or Global Forests v2:** if both are installed, you choose per continent where the forests come from (Windows: Settings page, macOS/Linux: step 4). *Restore original* undoes it.
 - X-WORLD Pro hedges also work when the Pro packs are switched off in X-Plane.

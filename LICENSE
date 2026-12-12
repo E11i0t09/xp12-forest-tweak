@@ -28,10 +28,27 @@ changes in data/DATA_LICENSES.txt):
                         Version 2.0 (dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0)
   hedgerow_map_nrw.dat  Land NRW - Landschaftselemente in NRW (retrieved 2026-11-07). dl-de/by-2-0
                         (https://www.govdata.de/dl-de/by-2-0)
+  hedgerow_map_he.dat   WIBank Hessen - Invekos Geodaten, Landschaftselemente 2025. CC BY 4.0
+  hedgerow_map_th.dat   (c) GDI-Th - INSPIRE TH InVeKoS LPIS Landschaftselement (TLLLR). CC BY 4.0
+  hedgerow_map_st.dat   Ministerium fuer Wirtschaft, Tourismus, Landwirtschaft und Forsten des Landes
+                        Sachsen-Anhalt - INSPIRE ST Bodenbedeckung InVeKoS. dl-de/by-2-0
+                        (https://www.govdata.de/dl-de/by-2-0)
+  hedgerow_map_sl.dat   (c) GDI-SL 2026 - INSPIRE SL Bodenbedeckung Landschaftselemente. CC BY 4.0
   hedgerow_map_dk.dat   Slots- og Kulturstyrelsen - Beskyttede sten- og jorddiger. CC0 1.0
                         (https://creativecommons.org/publicdomain/zero/1.0/)
-Changes for all map files: only the outlines and the type (hedge / hedgebank, tree row, copse) are kept,
-coordinates converted to ETRS89 / UTM 32N (EPSG:4647), rounded to 0.1 m and stored in a compact format.
+  hedgerow_map_nl.dat   CC-BY Kadaster 2026 - Basisregistratie Topografie (BRT) TOP10NL. CC BY 4.0;
+                        Basisregistratie Grootschalige Topografie (BGT). CC0 1.0
+  hedgerow_map_at.dat   Datenquelle: Agrarmarkt Austria (AMA) - INVEKOS Referenzflaechen 2026-1,
+                        Landschaftselemente. CC BY 4.0
+  hedgerow_map_fr.dat   IGN - BD TOPO, theme haie (BD HAIE), last update 2026-04-27. Licence Ouverte 2.0
+                        (https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
+  hedgerow_map_gb.dat   Contains public sector information licensed under the Open Government Licence v3.0.
+                        Forestry Commission - National Trees Outside Woodland Map ((c) Forestry Commission
+                        copyright and/or database right 2025); Welsh Government - Trees Outside of Woodlands;
+                        contains OS data (c) Crown copyright and database right 2026 (OS Open Built Up Areas)
+Changes for all map files: only the outlines and the type (hedge / hedgebank, tree row, copse, single tree) are
+kept, coordinates converted to ETRS89 / UTM 32N (EPSG:4647), rounded to 0.1 m (files of 1.7: 1 m) and stored in a
+compact format.
 The data providers do not endorse this project.
 
 ----------------------------------------------------------------------
