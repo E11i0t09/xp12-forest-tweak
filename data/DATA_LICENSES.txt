@@ -29,7 +29,7 @@ hedgerow_map_ni.dat - Niedersachsen, Bremen, Hamburg
   Source : (c) ML/SLA Niedersachsen/CC BY 4.0
            Landschaftselemente in Niedersachsen, Bremen und Hamburg (InVeKoS)
   Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
-  Dataset: https://inspire-geoportal.ec.europa.eu/srv/api/records/c0f447eb-151b-42a7-bdd0-e99b1062f67c
+  Dataset: https://www.geoportal.de/info/c0f447eb-151b-42a7-bdd0-e99b1062f67c
   Retrieved: 2026-11-07
 
 hedgerow_map_nrw.dat - Nordrhein-Westfalen
@@ -43,7 +43,7 @@ hedgerow_map_by.dat - Bayern
   Source : Bayerisches Staatsministerium fuer Ernaehrung, Landwirtschaft, Forsten und Tourismus
            InVeKoS LPIS - Landschaftselemente
   Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
-  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/2bf51905-de03-4a56-93c4-1bea034b3a4d
+  Dataset: https://www.geoportal.de/info/2bf51905-de03-4a56-93c4-1bea034b3a4d
   Retrieved: 2026-11-07
 
 hedgerow_map_bb.dat - Brandenburg
@@ -52,14 +52,14 @@ hedgerow_map_bb.dat - Brandenburg
            Brandenburg), InVeKoS Landschaftselemente BB
   Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
            https://www.govdata.de/dl-de/by-2-0
-  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba
+  Dataset: https://www.geoportal.de/info/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba
   Retrieved: 2026-11-07   The data has been changed (see above).
 
 hedgerow_map_he.dat - Hessen
   Source : WIBank (Wirtschafts- und Infrastrukturbank Hessen) - Invekos Geodaten,
            Landschaftselemente 2025 (Landwirtschaftliche Geofachdaten von Hessen)
   Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
-  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/75391928-8e98-3bb2-d341-99133a1cb7b5
+  Dataset: https://www.geoportal.de/info/e1405d54-b792-f518-0a75-d03deee1dce2
   Service: https://inspire-geo.ibykus.net/geoserver/lawi/wfs (layer "Landschaftselemente 2025")
   Retrieved: 2026-12-12
 
@@ -83,7 +83,7 @@ hedgerow_map_st.dat - Sachsen-Anhalt
 hedgerow_map_sl.dat - Saarland
   Source : (c) GDI-SL 2026 - INSPIRE SL Bodenbedeckung Landschaftselemente
   Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
-  Dataset: https://gdk.gdi-de.org/geonetwork/srv/api/records/fab55608-b1af-4672-bbd6-4ddd44853ed2
+  Dataset: https://www.geoportal.de/info/fab55608-b1af-4672-bbd6-4ddd44853ed2
   Retrieved: 2026-12-12
 
   Not included: Baden-Wuerttemberg, Sachsen, Mecklenburg-Vorpommern, Rheinland-Pfalz (no
@@ -107,7 +107,7 @@ hedgerow_map_fr.dat
   Source : IGN (Institut national de l'information geographique et forestiere) -
            BD TOPO, theme haie (BD HAIE), last update 2026-04-27
   Licence: Licence Ouverte / Open Licence 2.0 (Etalab)
-           https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+           https://www.data.gouv.fr/pages/legal/licences/etalab-2.0
   Dataset: https://www.data.gouv.fr/datasets/bd-haie
   Service: https://data.geopf.fr/wfs/ows  (layer BDTOPO_V3:haie)
   Retrieved: 2026-12-11   Changes: pieces meeting end to end joined, simplified to 1 m.
