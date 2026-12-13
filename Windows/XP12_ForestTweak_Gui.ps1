@@ -354,8 +354,8 @@ $Xaml = @'
               <RadioButton x:Name="D08" Style="{StaticResource Tile}" GroupName="d"><StackPanel><TextBlock FontWeight="SemiBold" Text="Natural"/><TextBlock Style="{StaticResource Small}" Text="about 1.5x trees"/></StackPanel></RadioButton>
               <RadioButton x:Name="D07" Style="{StaticResource Tile}" GroupName="d"><StackPanel><TextBlock FontWeight="SemiBold" Text="Dense &#x2605;"/><TextBlock Style="{StaticResource Small}" Text="about 2x trees"/></StackPanel></RadioButton>
               <RadioButton x:Name="D06" Style="{StaticResource Tile}" GroupName="d"><StackPanel><TextBlock FontWeight="SemiBold" Text="Very dense"/><TextBlock Style="{StaticResource Small}" Text="about 2.8x trees"/></StackPanel></RadioButton>
-              <RadioButton x:Name="DOwn" Style="{StaticResource Tile}" GroupName="d"><DockPanel><TextBox x:Name="DVal" DockPanel.Dock="Right" Width="46" Height="22" Text="0.65" VerticalContentAlignment="Center"/>
-                <StackPanel><TextBlock FontWeight="SemiBold" Text="Custom"/><TextBlock Style="{StaticResource Small}" Text="spacing"/></StackPanel></DockPanel></RadioButton>
+              <RadioButton x:Name="DOwn" Style="{StaticResource Tile}" GroupName="d" ToolTip="Own tree spacing, 1.0 = as X-Plane"><StackPanel><TextBlock FontWeight="SemiBold" Text="Custom"/>
+                <TextBox x:Name="DVal" Width="56" Height="22" Margin="0,2,0,0" HorizontalAlignment="Left" Text="0.65" VerticalContentAlignment="Center"/></StackPanel></RadioButton>
             </UniformGrid></StackPanel></Border>
           <Border Style="{StaticResource Card}"><StackPanel>
             <TextBlock Style="{StaticResource H3}" Text="Tree height"/>
@@ -364,8 +364,8 @@ $Xaml = @'
               <RadioButton x:Name="H08" Style="{StaticResource Tile}" GroupName="h"><TextBlock FontWeight="SemiBold" Text="20 % smaller"/></RadioButton>
               <RadioButton x:Name="H07" Style="{StaticResource Tile}" GroupName="h"><TextBlock FontWeight="SemiBold" Text="30 % smaller &#x2605;"/></RadioButton>
               <RadioButton x:Name="H06" Style="{StaticResource Tile}" GroupName="h"><TextBlock FontWeight="SemiBold" Text="40 % smaller"/></RadioButton>
-              <RadioButton x:Name="HOwn" Style="{StaticResource Tile}" GroupName="h"><DockPanel><TextBox x:Name="HVal" DockPanel.Dock="Right" Width="46" Height="22" Text="0.75" VerticalContentAlignment="Center"/>
-                <StackPanel><TextBlock FontWeight="SemiBold" Text="Custom"/><TextBlock Style="{StaticResource Small}" Text="factor"/></StackPanel></DockPanel></RadioButton>
+              <RadioButton x:Name="HOwn" Style="{StaticResource Tile}" GroupName="h" ToolTip="Own height factor, 1.0 = original"><StackPanel><TextBlock FontWeight="SemiBold" Text="Custom"/>
+                <TextBox x:Name="HVal" Width="56" Height="22" Margin="0,2,0,0" HorizontalAlignment="Left" Text="0.75" VerticalContentAlignment="Center"/></StackPanel></RadioButton>
             </UniformGrid></StackPanel></Border>
           <Border Style="{StaticResource Card}"><StackPanel>
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource H3}" Text="Where forests come from"/><TextBlock x:Name="FsSub" Style="{StaticResource Small}" Margin="8,1,0,0" Text="click a continent"/></StackPanel>
