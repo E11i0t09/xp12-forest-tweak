@@ -30,6 +30,10 @@ Knicks (hedgebanks) in northern Germany:
 
 ![Forest Tweak window in X-Plane 12 with density buttons 1.0x to 2.8x over a dense forest slope](screenshots/window.jpg)
 
+The tool (Windows; on macOS and Linux the same window opens in your browser):
+
+![XP12 Forest Tweak 1.7 window: step 1 Forests with density, tree height and a world map to choose where forests come from; side panel shows what is active](screenshots/tool_window.jpg)
+
 ---
 
 ## Features
