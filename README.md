@@ -122,23 +122,23 @@ Inspired by the `.for` spacing approach discussed on the X-Plane.org forums.
 The official maps in `data/` keep the license of their source (not the tool license). Only outlines and type are kept, in a compact format. Full details: [data/DATA_LICENSES.txt](data/DATA_LICENSES.txt).
 
 - **Schleswig-Holstein:** LLUR SH, [Biotopkartierung SH4](https://opendata.schleswig-holstein.de/dataset/sh4-biotopkartierung-der-alleen-knicks-feldhecken-und-baumreihen), CC BY 4.0
-- **Lower Saxony, Bremen, Hamburg:** © ML/SLA Niedersachsen/CC BY 4.0 – [Landschaftselemente](https://inspire-geoportal.ec.europa.eu/srv/api/records/c0f447eb-151b-42a7-bdd0-e99b1062f67c)
+- **Lower Saxony, Bremen, Hamburg:** © ML/SLA Niedersachsen/CC BY 4.0 – [Landschaftselemente](https://www.geoportal.de/info/c0f447eb-151b-42a7-bdd0-e99b1062f67c)
 - **North Rhine-Westphalia:** Land NRW – [Landschaftselemente in NRW](https://www.geoportal.de/info/20b65205-78b3-4b36-8482-5e40a24010ff) (retrieved 2026-11-07), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
-- **Bavaria:** Bayerisches Staatsministerium für Ernährung, Landwirtschaft, Forsten und Tourismus – [InVeKoS Landschaftselemente](https://gdk.gdi-de.org/geonetwork/srv/api/records/2bf51905-de03-4a56-93c4-1bea034b3a4d), CC BY 4.0
-- **Brandenburg:** ©MLEUV, dl-de/by-2-0, Daten verändert – Ministerium für Land- und Ernährungswirtschaft, Umwelt und Verbraucherschutz – [InVeKoS Landschaftselemente BB](https://gdk.gdi-de.org/geonetwork/srv/api/records/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba)
-- **Hesse:** WIBank Hessen – [Invekos Geodaten, Landschaftselemente 2025](https://gdk.gdi-de.org/geonetwork/srv/api/records/75391928-8e98-3bb2-d341-99133a1cb7b5), CC BY 4.0
+- **Bavaria:** Bayerisches Staatsministerium für Ernährung, Landwirtschaft, Forsten und Tourismus – [InVeKoS Landschaftselemente](https://www.geoportal.de/info/2bf51905-de03-4a56-93c4-1bea034b3a4d), CC BY 4.0
+- **Brandenburg:** ©MLEUV, dl-de/by-2-0, Daten verändert – Ministerium für Land- und Ernährungswirtschaft, Umwelt und Verbraucherschutz – [InVeKoS Landschaftselemente BB](https://www.geoportal.de/info/72ed0323-7f32-400f-8bc1-7f0bb6cb83ba)
+- **Hesse:** WIBank Hessen – [Invekos Geodaten, Landschaftselemente 2025](https://www.geoportal.de/info/e1405d54-b792-f518-0a75-d03deee1dce2), CC BY 4.0
 - **Thuringia:** © GDI-Th – [INSPIRE TH InVeKoS LPIS Landschaftselement](https://data.europa.eu/data/datasets/698a37a6-d765-4f12-bf8b-6a433aee888f), CC BY 4.0
 - **Saxony-Anhalt:** Ministerium für Wirtschaft, Tourismus, Landwirtschaft und Forsten des Landes Sachsen-Anhalt – [INSPIRE ST Bodenbedeckung InVeKoS](https://www.geoportal.de/info/8EE3BF04-F131-4C48-8940-338B9C81D8C1), dl-de/by-2-0
-- **Saarland:** © GDI-SL 2026 – [INSPIRE SL Bodenbedeckung Landschaftselemente](https://gdk.gdi-de.org/geonetwork/srv/api/records/fab55608-b1af-4672-bbd6-4ddd44853ed2), CC BY 4.0
+- **Saarland:** © GDI-SL 2026 – [INSPIRE SL Bodenbedeckung Landschaftselemente](https://www.geoportal.de/info/fab55608-b1af-4672-bbd6-4ddd44853ed2), CC BY 4.0
 - **Denmark:** Slots- og Kulturstyrelsen – [Beskyttede sten- og jorddiger](https://arealdata.miljoeportal.dk/datasets/urn:dmp:ds:beskyttede-sten-og-jorddiger), CC0 1.0
 - **Netherlands:** CC-BY Kadaster 2026 – [BRT TOP10NL](https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-brt-topnl); Kadaster, [Basisregistratie Grootschalige Topografie (BGT)](https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/2cb4769c-b56e-48fa-8685-c48f61b9a319), CC BY 4.0
 - **Austria:** Datenquelle: Agrarmarkt Austria (AMA) – [INVEKOS Referenzflächen 2026-1](https://geoportal.inspire.gv.at/metadatensuche/inspire/api/records/0edf9c82-b6cc-46ec-adf8-af6430801e33), CC BY 4.0
-- **France:** IGN – [BD TOPO, thème haie (BD HAIE)](https://www.data.gouv.fr/datasets/675871b56e60265b46ab3564), last update 2026-04-27, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
+- **France:** IGN – [BD TOPO, thème haie (BD HAIE)](https://www.data.gouv.fr/datasets/675871b56e60265b46ab3564), last update 2026-04-27, [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0)
 - **England and Wales:** Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). © Forestry Commission copyright and/or database right 2025. All rights reserved. ([National Trees Outside Woodland Map](https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072)); Welsh Government – [Trees Outside of Woodlands](https://datamap.gov.wales/layers/geonode:tow_wales); contains OS data © Crown copyright and database right 2026
 
-Licenses: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) · [OGL v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+Licenses: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0) · [OGL v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
 
-The data providers do not endorse this project. simHeaven, OpenStreetMap (© OpenStreetMap contributors, ODbL) and Laminar files are only read on your computer and are not part of this tool. Map outlines in the window: made with Natural Earth (public domain). The Windows setup is made with [Inno Setup](https://jrsoftware.org/isinfo.htm).
+The data providers do not endorse this project. simHeaven, OpenStreetMap (© OpenStreetMap contributors, ODbL) and Laminar files are only read on your computer and are not part of this tool. Map outlines in the window: made with Natural Earth (public domain). The Windows setup is made with [Inno Setup](https://jrsoftware.org/isinfo.php).
 
 ## Changelog
 
