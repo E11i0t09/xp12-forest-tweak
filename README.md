@@ -93,7 +93,7 @@ More: [Starting on each system](#starting-on-each-system).
 
 ## Performance
 
-More trees = more GPU load, mostly low over large forests. If needed, choose *Natural*. Very dense hedge maps (England, parts of France) cost some FPS when flying low – switch off countries you don't need. The first hedge build can take up to an hour and up to 2.5 GB of disk space.
+More trees = more GPU load, mostly low over large forests. If needed, choose *Natural*. Very dense hedge maps (England, parts of France) cost some FPS when flying low – switch off countries you don't need. The first hedge build with all countries takes about 10 minutes on a fast PC, longer with fewer CPU cores (the window shows an estimate first), and needs up to about 3 GB of disk space.
 
 ## Undo
 

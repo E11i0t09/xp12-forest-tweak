@@ -7,6 +7,7 @@
 - **macOS and Linux: update from the window.** *Update now* downloads the new version from GitHub, checks it and replaces the files, then the window simply reloads – as on Windows.
 - Fix (Windows): the *Custom* tiles in step 1 cut off their value box.
 - Fixed two dataset links in the credits (North Rhine-Westphalia, Saxony-Anhalt).
+- Fix (Windows): updating from the window could stop with "The setup could not finish (code 5)". The window kept its icon file open; from 1.7.1 on the setup uses a new icon file and the window no longer locks it.
 
 ## 1.7.0
 - **3D hedges without simHeaven:** hedges, tree rows and copses are placed from official maps and drawn with X-Plane's own trees, so plain X-Plane gets them too. With simHeaven, its hedges are added in regions without such maps.

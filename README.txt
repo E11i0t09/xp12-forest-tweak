@@ -77,8 +77,9 @@ PERFORMANCE
 -----------
 More trees = more GPU load, mostly low over large forests: choose Natural if
 needed. Dense hedge maps (England, parts of France) cost some FPS low down -
-switch off countries you don't need. The first hedge build can take up to an
-hour and up to 2.5 GB of disk space.
+switch off countries you don't need. The first hedge build with all countries
+takes about 10 minutes on a fast PC, longer with fewer CPU cores (the window
+shows an estimate first), and needs up to about 3 GB of disk space.
 
 
 Use at your own risk. Not affiliated with Laminar Research, simHeaven or
