@@ -593,8 +593,10 @@ try { $W = [Windows.Markup.XamlReader]::Parse($Xaml) } catch { Show-Fatal "The w
 $U = @{}
 foreach ($n in ([regex]::Matches($Xaml, 'x:Name="(\w+)"') | ForEach-Object { $_.Groups[1].Value })) { $U[$n] = $W.FindName($n) }
 $U.VerText.Text = $GuiVersion; $W.Title = "XP12 Forest Tweak $GuiVersion"
-$Ico = Join-Path $Here 'forest.ico'
-if (Test-Path -LiteralPath $Ico) { try { $W.Icon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object Uri $Ico)) } catch { } }
+# 1.7.1: XP12_ForestTweak.ico (forest.ico in older versions). Read into memory: a file opened by the window could not be
+# replaced by an update while the window is open (setup code 5, "DeleteFile failed; code 32").
+$Ico = @(@('XP12_ForestTweak.ico', 'forest.ico') | ForEach-Object { Join-Path $Here $_ } | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
+if ($Ico) { try { $W.Icon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($Ico))), [Windows.Media.Imaging.BitmapCreateOptions]::None, [Windows.Media.Imaging.BitmapCacheOption]::OnLoad) } catch { } }
 
 # ---------------------------------------------------------------- always dark (1.7)
 $Dark = $true

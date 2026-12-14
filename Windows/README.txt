@@ -16,7 +16,7 @@ WHAT'S IN THE ZIP
 -----------------
   Start_ForestTweak.bat          the window (double-click)
   Start_ForestTweak_Console.bat  the same tool with a keyboard menu
-  XP12_ForestTweak_Gui.ps1, XP12_ForestTweak.ps1, forest.ico
+  XP12_ForestTweak_Gui.ps1, XP12_ForestTweak.ps1, XP12_ForestTweak.ico
   data/                          official hedge maps (DATA_LICENSES.txt)
   FlyWithLua/                    in-sim window (optional)
 Prefer an installation? XP12_ForestTweak_v1.7.1_Setup.exe on the same page.
@@ -78,8 +78,9 @@ PERFORMANCE
 -----------
 More trees = more GPU load, mostly low over large forests: choose Natural if
 needed. Dense hedge maps (England, parts of France) cost some FPS low down -
-switch off countries you don't need. The first hedge build can take up to an
-hour and up to 2.5 GB of disk space.
+switch off countries you don't need. The first hedge build with all countries
+takes about 10 minutes on a fast PC, longer with fewer CPU cores (the window
+shows an estimate first), and needs up to about 3 GB of disk space.
 
 
 Use at your own risk. Not affiliated with Laminar Research, simHeaven or
