@@ -32,7 +32,11 @@ Knicks (hedgebanks) in northern Germany:
 
 The tool (Windows; on macOS and Linux the same window opens in your browser):
 
-![XP12 Forest Tweak 1.7 window: step 1 Forests with density, tree height and a world map to choose where forests come from; side panel shows what is active](screenshots/tool_window.jpg)
+![XP12 Forest Tweak 1.7.1 window: step 1 Forests with density, tree height and a world map to choose where forests come from; side panel shows what is active](screenshots/tool_window.jpg)
+
+| Hedges & trees | Profiles |
+|---|---|
+| ![Step 2 Hedges & trees: map of Europe with the countries that have official hedge maps in green](screenshots/tool_hedges.jpg) | ![Profiles page: saved settings VFR low and Airliner with Load, Save current as and Reset](screenshots/tool_profiles.jpg) |
 
 ---
 
@@ -41,11 +45,25 @@ The tool (Windows; on macOS and Linux the same window opens in your browser):
 - **Denser forests:** *Natural* 0.8, *Dense* 0.7, *Very dense* 0.6 or your own value
 - **Smaller trees (optional):** realistic height profile, the 3D tree models are scaled too
 - **Hedges & Knicks (optional):** 3D hedges 4–5 m with the four seasons, tree rows and field copses – from official maps, with or without simHeaven
-- **Official maps** for 11 German states, Denmark, the Netherlands, Austria, France, the Czech Republic, and single trees in England and Wales
+- **Official maps** for 7 countries – see [Countries](#countries)
 - **Works with** X-Plane default scenery, simHeaven X-World / X-WORLD Pro and Global Forests v2
 - **A window** with a live preview before anything changes (macOS/Linux: in your web browser)
 - **Fully reversible:** *Restore original* puts back every original byte; *Quick switch* compares tweak and original in seconds
 - **In-sim window (optional):** switch the density in flight (FlyWithLua)
+
+## Countries
+
+With official maps (whole country unless noted):
+
+- **Germany** (11 of 16 states): hedges, tree rows, copses
+- **Denmark:** hedges (hedgebanks)
+- **Netherlands:** hedges, tree rows, single trees
+- **Austria:** hedges, copses, single trees
+- **France:** hedges
+- **Czech Republic** (new in 1.7.1): hedges, tree rows, copses, single trees
+- **England and Wales:** copses, single trees, optional trees in towns
+
+Knick look (bushes with single tall trees) in northern Germany and Denmark. With simHeaven X-World / X-WORLD Pro also its OpenStreetMap hedges in other countries, e.g. Switzerland, Belgium, Luxembourg and Scotland.
 
 ## Installation
 
