@@ -23,16 +23,134 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import xp12_forest_tweak as T      # noqa: E402
 
-TOKEN = secrets.token_urlsafe(16)
+TOKEN = os.environ.pop("XP12FT_TOKEN", "") or secrets.token_urlsafe(16)      # 1.7.1: kept over a restart after an update
 LOCK = threading.Lock()            # one tool action at a time (state, preview, jobs)
 JOB = {"name": None, "log": [], "prog": None, "ask": None, "answer": None, "done": True, "ok": True, "auto_yes": False}
 CTX = {"xp": None, "targets": None, "gf": [], "use_gf": True, "upd": {}, "cands": [], "last_ping": time.time()}
 KEY_NAMES = {"de": "Germany", "dk": "Denmark", "bnl": "Netherlands, Belgium, Luxembourg", "at": "Austria",
-             "ch": "Switzerland", "fr": "France", "gb": "Great Britain"}
+             "ch": "Switzerland", "fr": "France", "gb": "England and Wales", "cz": "Czech Republic"}
 MAP_FILE_KEY = {"sh": "de", "ni": "de", "nrw": "de", "by": "de", "bb": "de", "he": "de", "th": "de", "st": "de",
-                "sl": "de", "dk": "dk", "nl": "bnl", "at": "at", "fr": "fr", "gb": "gb"}
+                "sl": "de", "dk": "dk", "nl": "bnl", "at": "at", "fr": "fr", "gb": "gb", "cz": "cz"}
 MAP_STATES = {"sh": ["SH"], "ni": ["NI", "HB", "HH"], "nrw": ["NW"], "by": ["BY"], "bb": ["BB"], "he": ["HE"],
               "th": ["TH"], "st": ["ST"], "sl": ["SL"]}
+
+
+# ---------------------------------------------------------------- 1.7.1: update in the window (macOS / Linux)
+# Downloads the ZIP of this system from the latest GitHub release, checks its SHA-256 against the checksum GitHub
+# shows for the file, replaces the files of the tool (old ones kept in _update_backup/<version> until the new ones
+# are in place, put back on any error) and starts the tool again on the same address, so this tab just reloads.
+UPD = {"step": "", "pct": 0, "err": "", "done": False, "cancel": False, "running": False}
+
+
+def update_info():
+    rel = CTX["upd"].get("rel") or {}
+    want = "_macOS.zip" if T.IS_MAC else "_Linux.zip"
+    asset = next((a for a in rel.get("assets") or [] if str(a.get("name", "")).endswith(want)), None)
+    body = str(rel.get("body") or "").splitlines()
+    news, on = [], False
+    for ln in body:
+        if re.match(r"^\s*#+\s*New in", ln):
+            on = True
+            continue
+        if on and re.match(r"^\s*#", ln):
+            break
+        if on and re.match(r"^\s*[-*] ", ln):
+            t = re.sub(r"^\s*[-*]\s+", "", ln)
+            news.append(re.sub(r"\*\*|`|\[([^\]]+)\]\([^)]+\)", r"\1", t))
+    return rel, asset, news[:7]
+
+
+def update_run(rel, asset):
+    import hashlib
+    import shutil
+    import tempfile
+    import urllib.request
+    import zipfile
+    done = []
+    try:
+        tmp = tempfile.mkdtemp(prefix="xp12ft_update_")
+        zpath = os.path.join(tmp, asset["name"])
+        UPD["step"] = "download"
+        req = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "xp12-forest-tweak"})
+        h = hashlib.sha256()
+        with urllib.request.urlopen(req, timeout=60) as r, open(zpath, "wb") as f:
+            size, got = int(asset.get("size") or 0), 0
+            while True:
+                b = r.read(1 << 18)
+                if not b:
+                    break
+                f.write(b)
+                h.update(b)
+                got += len(b)
+                if size:
+                    UPD["pct"] = int(100 * got / size)
+                if UPD["cancel"]:
+                    raise RuntimeError("cancelled")
+        UPD["step"] = "check"
+        if "sha256:" + h.hexdigest() != str(asset.get("digest", "")).lower():
+            os.remove(zpath)
+            raise RuntimeError("checksum")
+        UPD["step"] = "install"
+        x = os.path.join(tmp, "x")
+        with zipfile.ZipFile(zpath) as z:
+            z.extractall(x)
+        sysname = "macOS" if T.IS_MAC else "Linux"
+        root = next((os.path.join(x, d) for d in os.listdir(x) if re.match(rf"^XP12_ForestTweak_v[\d.]+_{sysname}$", d)), None)
+        if not root or not os.path.isfile(os.path.join(root, "xp12_forest_tweak.py")):
+            raise RuntimeError(f"the ZIP does not contain the {sysname} tool")
+        bk = os.path.join(HERE, "_update_backup", T.VERSION)
+        items = []
+        for dp, _dn, fns in os.walk(root):
+            for n in fns:
+                src = os.path.join(dp, n)
+                items.append((src, os.path.join(HERE, os.path.relpath(src, root)), os.path.join(bk, os.path.relpath(src, root))))
+        lua = os.path.join(CTX["xp"] or "", "Resources", "plugins", "FlyWithLua", "Scripts", "ForestDensityToggle.lua")
+        new_lua = os.path.join(root, "FlyWithLua", "ForestDensityToggle.lua")
+        if CTX["xp"] and os.path.isfile(lua) and os.path.isfile(new_lua):
+            items.append((new_lua, lua, os.path.join(bk, "FlyWithLua_Scripts", "ForestDensityToggle.lua")))
+        for src, dst, bak in items:
+            had = os.path.isfile(dst)
+            if had:
+                os.makedirs(os.path.dirname(bak), exist_ok=True)
+                shutil.copy2(dst, bak)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(src, dst)
+            if dst.endswith((".py", ".sh", ".command")):
+                os.chmod(dst, 0o755)
+            done.append((dst, bak if had else None))
+        shutil.rmtree(tmp, ignore_errors=True)
+        T.tlog(f"update {T.VERSION} -> {rel.get('tag_name')}: {len(done)} files replaced")
+        UPD["step"] = "restart"
+        UPD["done"] = True
+    except Exception as ex:
+        for dst, bak in reversed(done):      # put the old files back
+            try:
+                if bak:
+                    shutil.copyfile(bak, dst)
+                else:
+                    os.remove(dst)
+            except OSError:
+                pass
+        msg = str(ex)
+        UPD["err"] = ("cancelled" if msg == "cancelled" else
+                      "The downloaded file is not the one published on GitHub - it was deleted, nothing was changed." if msg == "checksum" else
+                      f"The files could not be replaced ({msg}) - the old version is kept." if done or UPD["step"] == "install" else
+                      f"The download did not work ({msg}).")
+        T.tlog(f"update ERROR: {msg}")
+    finally:
+        UPD["running"] = False
+
+
+def restart_same_address(port):
+    """starts the (new) tool again in this process, on the same address and token: the open tab only reloads"""
+    time.sleep(0.5)
+    env = dict(os.environ, XP12FT_PORT=str(port), XP12FT_TOKEN=TOKEN, XP12FT_NOBROWSER="1")
+    args = [sys.executable, os.path.join(HERE, "xp12_forest_tweak_web.py")] + ([CTX["xp"]] if CTX["xp"] else [])
+    try:
+        os.execve(sys.executable, args, env)
+    except OSError as ex:
+        T.tlog(f"update: restart failed ({ex})")
+        os._exit(0)
 
 
 # ---------------------------------------------------------------- X-Plane folder
@@ -125,13 +243,13 @@ def gui_state():
     vs = T.xplane_version(xp)[1]
     maps = [k for k, name, _r, _a, _u in T.HM_FILES if T.hm_file(name)]
     hnew = 0
-    if k_on and info and info.get("version") == T.VERSION and info["choice"] != "default":
+    if k_on and info and T.hm_current(info.get("version")) and info["choice"] != "default":
         try:
             pw = T.hm_plan(xp, info["choice"], info["countries"])[0]
             hnew = len((pw - set(info["tiles"])) | (T.hm_changed(xp) & pw))      # new tiles and tiles of changed map files
         except Exception:
             hnew = 0
-    old = k_on and ((info and info.get("version") != T.VERSION) or T.knick_lib_version(xp) != T.VERSION)
+    old = k_on and ((info and not T.hm_current(info.get("version"))) or not T.hm_current(T.knick_lib_version(xp)))
     status = capture(T.show_status, xp, targets)
     gf_t = [t for t in targets if T.rel(xp, t).startswith("Custom Scenery/")]
     fs = T.forest_source(xp, gf_t)
@@ -153,7 +271,7 @@ def gui_state():
             "both": det["both"], "proOff": det.get("pro_off", []), "proCountries": pc, "proAll": pro_all,
             "gf": [os.path.basename(g) for g in CTX["gf"]], "useGf": CTX["use_gf"], "hint": "" if off else (T.hedge_hint(xp) or ""),
             "veg": T.vegetation_slider(xp), "status": status, "fsCur": fs["current"], "fsConts": fs["conts"], "fsCells": cells,
-            "minFac": T.MIN_FAC, "minHeight": T.MIN_HEIGHT, "maps": maps, "hedgeNew": hnew, "running": T.xplane_running(),
+            "minFac": T.MIN_FAC, "minHeight": T.MIN_HEIGHT, "maps": maps, "hedgeNew": hnew, "newMaps": T.hm_new_maps(xp) if hnew else [], "running": T.xplane_running(),
             "update": tag.lstrip("vV") if tag and T.vtuple(tag) > T.vtuple(T.VERSION) else "",
             "keyNames": KEY_NAMES, "mapFileKey": MAP_FILE_KEY, "mapStates": MAP_STATES, "repo": T.REPO}
 
@@ -299,6 +417,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, json.dumps({"error": str(ex)}))
             finally:
                 LOCK.release()
+        if path == "/api/profiles":      # 1.7.1
+            if not CTX["xp"]:
+                return self.send(200, json.dumps({"profiles": []}))
+            return self.send(200, json.dumps({"profiles": T.read_profiles(CTX["xp"])}))
+        if path == "/api/update":      # 1.7.1: progress of the update in the window
+            return self.send(200, json.dumps({k: UPD[k] for k in ("step", "pct", "err", "done", "running")}))
         if path == "/api/job":
             n = int((re.search(r"from=(\d+)", self.path) or [0, 0])[1])
             return self.send(200, json.dumps({"name": JOB["name"], "log": JOB["log"][n:], "next": len(JOB["log"]),
@@ -345,6 +469,32 @@ class H(BaseHTTPRequestHandler):
                 if not JOB["done"]:
                     return self.send(200, json.dumps({"error": "busy"}))
                 return self.send(200, json.dumps(act(body)))
+            if path == "/api/profiles":      # 1.7.1: save the whole list (made in the window)
+                lst = [q for q in (T.profile_clean(o) for o in body.get("profiles") or [] if isinstance(o, dict)) if q]
+                T.write_profiles(CTX["xp"], lst)
+                return self.send(200, json.dumps({"profiles": T.read_profiles(CTX["xp"])}))
+            if path == "/api/update":      # 1.7.1
+                if body.get("cancel"):
+                    UPD["cancel"] = True
+                    return self.send(200, json.dumps({"ok": True}))
+                if body.get("restart"):
+                    if UPD["done"]:
+                        self.send(200, json.dumps({"ok": True}))
+                        threading.Thread(target=restart_same_address, args=(self.server.server_address[1],), daemon=True).start()
+                    return
+                rel, asset, news = update_info()
+                if not rel or T.vtuple(str(rel.get("tag_name", ""))) <= T.vtuple(T.VERSION):
+                    return self.send(200, json.dumps({"error": "No newer version found."}))
+                info = {"version": str(rel.get("tag_name", "")).lstrip("vV"), "news": news,
+                        "asset": asset.get("name", "") if asset else "", "size": int(asset.get("size") or 0) if asset else 0}
+                if not asset or not str(asset.get("digest", "")).startswith("sha256:"):
+                    info["error"] = "This release has no file with a checksum for in-app updates."
+                    return self.send(200, json.dumps(info))
+                if not JOB["done"] or UPD["running"]:
+                    return self.send(200, json.dumps({"error": "busy"}))
+                UPD.update(step="download", pct=0, err="", done=False, cancel=False, running=True)
+                threading.Thread(target=update_run, args=(rel, asset), daemon=True).start()
+                return self.send(200, json.dumps(info))
             if path == "/api/answer":
                 JOB["answer"] = bool(body.get("yes"))
                 return self.send(200, json.dumps({"ok": True}))
@@ -385,14 +535,20 @@ def main():
     CTX["cands"] = cands
     if len(cands) == 1:
         set_xp(cands[0])
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    port = int(os.environ.pop("XP12FT_PORT", "0") or 0)      # 1.7.1: same address after an update
+    quiet = bool(os.environ.pop("XP12FT_NOBROWSER", ""))
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    except OSError:
+        srv, quiet = ThreadingHTTPServer(("127.0.0.1", 0), H), False
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={TOKEN}"
     print(f"  XP12 Forest Tweak {T.VERSION} - the window opens in your browser.")
     print(f"  If it does not: open {url}")
     print("  Keep this window open while you use the tool. It stops by itself after you close the browser tab.")
     threading.Thread(target=watchdog, daemon=True).start()
     try:
-        webbrowser.open(url)
+        if not quiet:
+            webbrowser.open(url)
     except Exception:
         pass
     try:

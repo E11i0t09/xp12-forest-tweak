@@ -6,7 +6,7 @@
 ; Build: build_setup.bat (needs Inno Setup 7). Folder layout: this file in setup\, the tool files one level up
 ; (Windows\, data\, FlyWithLua\, LICENSE).
 
-#define AppVer "1.7.0"
+#define AppVer "1.7.1"
 #define PS "{sys}\WindowsPowerShell\v1.0\powershell.exe"
 ; 1.7: the window is started through conhost.exe with a hidden console, so no PowerShell window stays open
 ; (Windows Terminal as default terminal ignores -WindowStyle)
@@ -103,6 +103,8 @@ Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -ST
 [UninstallDelete]
 Type: files; Name: "{app}\installed_by_setup.txt"
 Type: filesandordirs; Name: "{app}\_update_backup"
+; 1.7.1: the compiled C# part of the tool (cache, made again at the next start)
+Type: filesandordirs; Name: "{localappdata}\ForestDensityTweak\bin"
 
 [Code]
 var

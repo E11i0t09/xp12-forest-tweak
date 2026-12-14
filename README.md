@@ -41,7 +41,7 @@ The tool (Windows; on macOS and Linux the same window opens in your browser):
 - **Denser forests:** *Natural* 0.8, *Dense* 0.7, *Very dense* 0.6 or your own value
 - **Smaller trees (optional):** realistic height profile, the 3D tree models are scaled too
 - **Hedges & Knicks (optional):** 3D hedges 4–5 m with the four seasons, tree rows and field copses – from official maps, with or without simHeaven
-- **Official maps** for 11 German states, Denmark, the Netherlands, Austria, France, and single trees in England and Wales
+- **Official maps** for 11 German states, Denmark, the Netherlands, Austria, France, the Czech Republic, and single trees in England and Wales
 - **Works with** X-Plane default scenery, simHeaven X-World / X-WORLD Pro and Global Forests v2
 - **A window** with a live preview before anything changes (macOS/Linux: in your web browser)
 - **Fully reversible:** *Restore original* puts back every original byte; *Quick switch* compares tweak and original in seconds
@@ -61,9 +61,10 @@ More: [Starting on each system](#starting-on-each-system).
 
 - **Forest density** (worldwide): *Natural* (≈ 1.5× trees), *Dense* (≈ 2×, recommended), *Very dense* (≈ 2.8×) or your own value.
 - **Tree height:** original, or 20 / 30 / 40 % smaller (30 % recommended).
-- **Hedges & Knicks:** on or off, countries on a map. Official maps for Germany (11 of 16 states), Denmark, the Netherlands, Austria, France, and single trees in England and Wales; with simHeaven also its OpenStreetMap hedges.
+- **Hedges & Knicks:** on or off, countries on a map. Official maps for Germany (11 of 16 states), Denmark, the Netherlands, Austria, France, the Czech Republic, and single trees in England and Wales; with simHeaven also its OpenStreetMap hedges.
 - **Trees in towns** (England and Wales): off by default.
 - **Forests from** simHeaven or Global Forests v2, per continent – only if you have both.
+- **Profiles:** save your settings under a name and load them again (*VFR low* and *Airliner* are ready-made and can be changed). Loading fills in steps 1–2; nothing changes before *Apply*.
 
 ## I don't see a difference
 
@@ -97,7 +98,7 @@ Needs [FlyWithLua NG+](https://github.com/X-Friese/FlyWithLua). Copy `FlyWithLua
 
 ## Antivirus warning (Windows)
 
-Some antivirus programs flag a temporary file when the tool starts. False positive: Windows PowerShell compiles a small part of the script (C#) at every start. Pause the antivirus or report it to the vendor.
+Some antivirus programs flag a file when the tool starts for the first time. False positive: Windows PowerShell compiles a small part of the script (C#, readable in `XP12_ForestTweak.ps1`) once into `%LOCALAPPDATA%\ForestDensityTweak\bin`. If your antivirus blocks it, add this folder as an exception (or report the false positive to the vendor). Since 1.7.1 this happens only once, not at every start.
 
 ## Compatibility
 
@@ -113,7 +114,7 @@ Some antivirus programs flag a temporary file when the tool starts. False positi
 | `setup/` | Inno Setup script of the Windows setup |
 | `macOS/`, `Linux/` | tool, browser window, start file |
 | `FlyWithLua/` | in-sim window |
-| `data/` | official maps + `DATA_LICENSES.txt` (Austria, France and Great Britain only in the downloads: too large for the repository) |
+| `data/` | official maps + `DATA_LICENSES.txt` (Austria, France and England and Wales only in the downloads: too large for the repository) |
 
 ## Credits
 
@@ -134,6 +135,7 @@ The official maps in `data/` keep the license of their source (not the tool lice
 - **Netherlands:** CC-BY Kadaster 2026 – [BRT TOP10NL](https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-brt-topnl); Kadaster, [Basisregistratie Grootschalige Topografie (BGT)](https://www.nationaalgeoregister.nl/geonetwork/srv/api/records/2cb4769c-b56e-48fa-8685-c48f61b9a319), CC BY 4.0
 - **Austria:** Datenquelle: Agrarmarkt Austria (AMA) – [INVEKOS Referenzflächen 2026-1](https://geoportal.inspire.gv.at/metadatensuche/inspire/api/records/0edf9c82-b6cc-46ec-adf8-af6430801e33), CC BY 4.0
 - **France:** IGN – [BD TOPO, thème haie (BD HAIE)](https://www.data.gouv.fr/datasets/675871b56e60265b46ab3564), last update 2026-04-27, [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0)
+- **Czech Republic:** Ministerstvo zemědělství ČR, SZIF – [LPIS Krajinný prvek České republiky](https://geoportal.gov.cz/php/micka/record/basic/660eae12-b7d4-4b6f-9fb2-191a47c0a8017c) (revision 2025-08-01), CC BY 4.0
 - **England and Wales:** Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). © Forestry Commission copyright and/or database right 2025. All rights reserved. ([National Trees Outside Woodland Map](https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072)); Welsh Government – [Trees Outside of Woodlands](https://datamap.gov.wales/layers/geonode:tow_wales); contains OS data © Crown copyright and database right 2026
 
 Licenses: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0) · [OGL v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)

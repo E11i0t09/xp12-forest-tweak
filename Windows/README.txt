@@ -1,4 +1,4 @@
-XP12 Forest Tweak  v1.7.0  (Windows)
+XP12 Forest Tweak  v1.7.1  (Windows)
 ====================================
 
 Denser forests, smaller trees if you like, and real 3D hedges, tree rows and
@@ -19,7 +19,7 @@ WHAT'S IN THE ZIP
   XP12_ForestTweak_Gui.ps1, XP12_ForestTweak.ps1, forest.ico
   data/                          official hedge maps (DATA_LICENSES.txt)
   FlyWithLua/                    in-sim window (optional)
-Prefer an installation? XP12_ForestTweak_v1.7.0_Setup.exe on the same page.
+Prefer an installation? XP12_ForestTweak_v1.7.1_Setup.exe on the same page.
 
 HOW TO USE
 ----------
@@ -39,10 +39,12 @@ WHAT YOU CAN SET
   recommended), Very dense (2.8x) or your own value
 - Tree height: original, or 20 / 30 / 40 % smaller (30 % recommended)
 - Hedges & Knicks: on/off, countries on a map. Official maps for Germany
-  (11 of 16 states), Denmark, Netherlands, Austria, France, single trees in
-  England and Wales; with simHeaven also its OpenStreetMap hedges
+  (11 of 16 states), Denmark, Netherlands, Austria, France, Czech Republic,
+  single trees in England and Wales; with simHeaven also its OpenStreetMap hedges
 - Trees in towns (England and Wales): off by default
 - Forests from simHeaven or Global Forests v2 (only if you have both)
+- Profiles: save your settings under a name and load them again
+  (VFR low and Airliner are ready-made and can be changed)
 
 
 I DON'T SEE A DIFFERENCE
@@ -59,6 +61,10 @@ Restore original puts back the exact original files. Quick switch compares
 tweak and original in seconds. Keep the folder X-Plane 12/ForestDensityTweak
 while the tweak is active (backups). Bug reports: please attach
 ForestDensityTweak/tool.log.
+
+Antivirus warning at the first start: false positive. The tool compiles a
+small part of itself (C#) once into %LOCALAPPDATA%\ForestDensityTweak\bin.
+If it is blocked, add this folder as an exception in your antivirus.
 
 
 IN-SIM WINDOW (OPTIONAL)

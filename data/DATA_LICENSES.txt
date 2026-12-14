@@ -1,4 +1,4 @@
-XP12 Forest Tweak 1.7.0 - map data files and their licenses
+XP12 Forest Tweak 1.7.1 - map data files and their licenses
 ===========================================================
 
 The map files (hedgerow_map_*.dat) contain only the geometry and the type (hedge /
@@ -36,7 +36,7 @@ hedgerow_map_nrw.dat - Nordrhein-Westfalen
   Source : Land NRW (Landwirtschaftskammer NRW), Landschaftselemente in NRW
   Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
            https://www.govdata.de/dl-de/by-2-0
-  Dataset: https://registry.gdi-de.org/id/de.nw/58e29eac-1ba0-4044-ab8d-f95d52fe220c
+  Dataset: https://www.geoportal.de/info/20b65205-78b3-4b36-8482-5e40a24010ff
   Retrieved: 2026-11-07   The data has been changed (see above).
 
 hedgerow_map_by.dat - Bayern
@@ -75,7 +75,7 @@ hedgerow_map_st.dat - Sachsen-Anhalt
            Sachsen-Anhalt - INSPIRE ST Bodenbedeckung InVeKoS (Landschaftselemente)
   Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0 (dl-de/by-2-0)
            https://www.govdata.de/dl-de/by-2-0
-  Dataset: https://registry.gdi-de.org/id/de.st/mwl.lc
+  Dataset: https://www.geoportal.de/info/8EE3BF04-F131-4C48-8940-338B9C81D8C1
   Retrieved: 2026-12-12   The data has been changed (see above). The source has no type of
            element: narrow areas (mean width below 15 m) are taken as hedges, wider ones as
            copses, round ones (ponds, wet spots) are left out.
@@ -158,6 +158,21 @@ hedgerow_map_at.dat
   Retrieved: 2026-12-12   Changes: areas sorted into hedge or copse by their shape (mean width
            below 15 m: hedge), simplified to 1 m; coordinates converted with the BEV grid
            AT_GIS_GRID (MGI to ETRS89).
+
+
+CZECH REPUBLIC
+--------------
+hedgerow_map_cz.dat
+  Source : Ministerstvo zemedelstvi CR (Ministry of Agriculture of the Czech Republic),
+           Statni zemedelsky intervencni fond (SZIF) - LPIS, Krajinny prvek Ceske republiky
+           (Landscape Feature of Czech Republic), revision 2025-08-01
+  Licence: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+  Dataset: https://geoportal.gov.cz/php/micka/record/basic/660eae12-b7d4-4b6f-9fb2-191a47c0a8017c
+  Service: https://gis.cenia.cz/geoserver/mze_lpis/wfs (layer mze_lpis:landscapefeature)
+  Retrieved: 2026-12-14   Changes: only woody features kept (stony, wet and grassy features
+           left out); small round areas (below 80 m2) taken as single trees, narrow areas
+           (mean width below 15 m) as hedges / tree rows, wider ones as copses; simplified
+           to 1 m; coordinates converted with the CUZK grid (S-JTSK to ETRS89).
 
 
 MAPS IN THE WINDOW

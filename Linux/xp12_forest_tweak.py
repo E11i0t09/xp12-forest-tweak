@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 XP12 Forest Tweak - macOS / Linux version
-Version 1.7.0
+Version 1.7.1
 
 Denser forests and optionally smaller trees for X-Plane 12.
 Same logic and same backup log as the Windows (PowerShell) version, so a tweak made
@@ -32,8 +32,8 @@ What it does
   Free X-World: the hedge files of its Vegetation Library are changed (originals logged in
   ForestDensityTweak/hedges.log). X-WORLD Pro draws hedges as walls, which can not be changed
   through a library, so the tool rebuilds them as hedges in the countries you choose.
-  Official hedge maps (11 German states, Denmark, the Netherlands, Austria, France, single trees in
-  England and Wales; see DATA_LICENSES.txt) add the hedges that OpenStreetMap does not have. Both are built on this computer into Custom Scenery/XP12_ForestTweak_HedgerowMap.
+  Official hedge maps (11 German states, Denmark, the Netherlands, Austria, France, the Czech Republic,
+  single trees in England and Wales; see DATA_LICENSES.txt) add the hedges that OpenStreetMap does not have. Both are built on this computer into Custom Scenery/XP12_ForestTweak_HedgerowMap.
   The tool library Custom Scenery/XP12_ForestTweak_Knicks (textures copied from the X-Plane
   default forests) defines the hedge types. Both folders are listed in scenery_packs.ini
   (backup kept). simHeaven files are only read; nothing of simHeaven is shipped.
@@ -63,7 +63,7 @@ import time
 from collections import Counter
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 TESTED_XP = (12, 4)      # X-Plane version the tool was tested with
 REPO = "E11i0t09/xp12-forest-tweak"
 THRESHOLD = 3.1          # files with a smaller tree spacing are grass/shrubs/hedges -> kept
@@ -389,7 +389,9 @@ def start_update_check():
             req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
                                          headers={"User-Agent": "xp12-forest-tweak", "Accept": "application/vnd.github+json"})
             with urllib.request.urlopen(req, timeout=3) as r:
-                res["tag"] = json.loads(r.read().decode("utf-8")).get("tag_name", "")
+                rel = json.loads(r.read().decode("utf-8"))
+                res["tag"] = rel.get("tag_name", "")
+                res["rel"] = rel
         except Exception:
             pass
     t = threading.Thread(target=run, daemon=True)
@@ -399,6 +401,15 @@ def start_update_check():
 
 def vtuple(s):
     return tuple(int(x) for x in re.findall(r"\d+", s)[:3])
+
+
+# hedge tiles and the hedge library built by this version or later are still current (same build); raise it only
+# when the way hedges are built changes - then Apply / Check & repair rebuilds them
+HM_BUILD = "1.7.0"
+
+
+def hm_current(v):
+    return bool(v) and vtuple(str(v)) >= vtuple(HM_BUILD)
 
 
 def environment_hints(xp, targets, gf):
@@ -1949,7 +1960,7 @@ HM_FILES = (
      "https://www.geoportal.de/info/c0f447eb-151b-42a7-bdd0-e99b1062f67c"),
     ("nrw", "hedgerow_map_nrw.dat", "Nordrhein-Westfalen",
      "Land NRW - Landschaftselemente in NRW (2026-11-07), dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)",
-     "https://registry.gdi-de.org/id/de.nw/58e29eac-1ba0-4044-ab8d-f95d52fe220c"),
+     "https://www.geoportal.de/info/20b65205-78b3-4b36-8482-5e40a24010ff"),
     ("by", "hedgerow_map_by.dat", "Bayern",
      "Bayerisches Staatsministerium fuer Ernaehrung, Landwirtschaft, Forsten und Tourismus - InVeKoS Landschaftselemente, CC BY 4.0",
      "https://www.geoportal.de/info/2bf51905-de03-4a56-93c4-1bea034b3a4d"),
@@ -1964,7 +1975,7 @@ HM_FILES = (
      "https://data.europa.eu/data/datasets/698a37a6-d765-4f12-bf8b-6a433aee888f"),
     ("st", "hedgerow_map_st.dat", "Sachsen-Anhalt",
      "Ministerium fuer Wirtschaft, Tourismus, Landwirtschaft und Forsten des Landes Sachsen-Anhalt - INSPIRE ST Bodenbedeckung InVeKoS, dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)",
-     "https://registry.gdi-de.org/id/de.st/mwl.lc"),
+     "https://www.geoportal.de/info/8EE3BF04-F131-4C48-8940-338B9C81D8C1"),
     ("sl", "hedgerow_map_sl.dat", "Saarland",
      "(c) GDI-SL 2026 - INSPIRE SL Bodenbedeckung Landschaftselemente, CC BY 4.0",
      "https://www.geoportal.de/info/fab55608-b1af-4672-bbd6-4ddd44853ed2"),
@@ -1982,10 +1993,13 @@ HM_FILES = (
      "https://www.data.gouv.fr/datasets/675871b56e60265b46ab3564"),
     ("gb", "hedgerow_map_gb.dat", "England and Wales (single trees)",
      "Forestry Commission - National Trees Outside Woodland Map (England, (c) Forestry Commission copyright and/or database right 2025); Welsh Government - Trees Outside of Woodlands (Wales); Ordnance Survey - OS Open Built Up Areas (contains OS data (c) Crown copyright and database right 2026). Contains public sector information licensed under the Open Government Licence v3.0",
-     "https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072"))
+     "https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072"),
+    ("cz", "hedgerow_map_cz.dat", "Czech Republic",
+     "Ministerstvo zemedelstvi CR (Ministry of Agriculture), SZIF - LPIS Krajinny prvek Ceske republiky (revision 2025-08-01), CC BY 4.0",
+     "https://geoportal.gov.cz/php/micka/record/basic/660eae12-b7d4-4b6f-9fb2-191a47c0a8017c"))
 # official map file -> country key (the window can leave out the maps of a country: token 'x<key>' in the countries)
 HM_FILE_COUNTRY = {"sh": "de", "ni": "de", "nrw": "de", "by": "de", "bb": "de", "he": "de", "th": "de", "st": "de", "sl": "de",
-                   "dk": "dk", "nl": "bnl", "at": "at", "fr": "fr", "gb": "gb"}
+                   "dk": "dk", "nl": "bnl", "at": "at", "fr": "fr", "gb": "gb", "cz": "cz"}
 HM_CODES = ("HW", "HF", "HR", "HA", "AH", "AR", "AC", "TP", "TT", "AT")
 # lines: Knick/hedge, field hedge, tree row, avenue; areas: hedge, tree row, copse;
 # 1.7: single trees (one point each) TP countryside, TT town; area AT trees in town (TT and AT only with 'towns')
@@ -2001,10 +2015,11 @@ COUNTRIES = (("de", "Germany", {47: (7, 13), 48: (7, 13), 49: (6, 13), 50: (5, 1
              ("bnl", "Benelux", {49: (5, 6), 50: (2, 6), 51: (2, 6), 52: (3, 7), 53: (4, 7)}),
              ("at", "Austria", {46: (9, 16), 47: (9, 17), 48: (12, 17)}),
              ("ch", "Switzerland", {45: (8, 9), 46: (5, 10), 47: (5, 10)}),
-             ("gb", "Great Britain", {49: (-7, -6), 50: (-6, 0), 51: (-6, 1), 52: (-6, 1), 53: (-5, 0), 54: (-4, -1),
+             ("gb", "England and Wales", {49: (-7, -6), 50: (-6, 0), 51: (-6, 1), 52: (-6, 1), 53: (-5, 0), 54: (-4, -1),
                                       55: (-4, -2)}),
              ("fr", "France", {41: (8, 9), 42: (-2, 9), 43: (-2, 9), 44: (-2, 7), 45: (-2, 7), 46: (-3, 6), 47: (-5, 7),
-                               48: (-6, 8), 49: (-2, 8), 50: (1, 4), 51: (2, 2)}))
+                               48: (-6, 8), 49: (-2, 8), 50: (1, 4), 51: (2, 2)}),
+             ("cz", "Czech Republic", {48: (13, 17), 49: (12, 18), 50: (12, 18), 51: (14, 15)}))
 CHOICE_NAMES = {"default": "original", "enhanced": "green hedges", "Knicks": "green hedges + hedgebanks (Knicks)"}
 
 
@@ -2569,7 +2584,7 @@ def hm_build(xp, choice, countries, only=None, lib=None):
     srcs = hm_sources(xp)
     tiles = sorted(hm_plan(xp, choice, countries)[0])
     info0 = hm_info(xp) or {}
-    old = info0.get("tiles", {}) if info0.get("version") == VERSION and info0.get("choice") == choice else {}
+    old = info0.get("tiles", {}) if hm_current(info0.get("version")) and info0.get("choice") == choice else {}
     # remove tiles that are not wanted any more (also those of older versions)
     keep = {tile_rel(s, w)[1] for (s, w) in tiles}
     for root, _dirs, names in os.walk(os.path.join(d, "Earth nav data")):
@@ -2674,7 +2689,7 @@ def hedge_hint(xp):
     info = hm_info(xp)
     if not info:
         return ""
-    if info.get("version") != VERSION:
+    if not hm_current(info.get("version")):
         return "built with an older version - run Check & repair [4] to update them"
     if info.get("incomplete"):
         return "building was interrupted - run Check & repair [4] to finish it"
@@ -2691,6 +2706,20 @@ def hm_map_sig():
         p = hm_file(name)
         if p:
             out[k] = str(os.path.getsize(p))
+    return out
+
+
+def hm_new_maps(xp):
+    """country keys whose official map file is new or changed since the hedges were built (e.g. a new country after
+    a tool update), without countries left out with 'x<key>'"""
+    info = hm_info(xp)
+    if not info or info.get("maps") is None or not knick_info(xp)[0]:
+        return []
+    out = []
+    for k, size in hm_map_sig().items():
+        c = HM_FILE_COUNTRY.get(k)
+        if info["maps"].get(k) != size and c and "x" + c not in info["countries"] and c not in out:
+            out.append(c)
     return out
 
 
@@ -3189,12 +3218,12 @@ def choose_settings(xp, targets, quick=False, preset=None, plan_only=False):
             changed |= country_tiles("gb")
     # tiles the plan wants that are not built (or built ones it does not want), e.g. after an earlier version
     plan_diff = False
-    if info and overlay_on and info.get("version") == VERSION and info["choice"] == want_h:
+    if info and overlay_on and hm_current(info.get("version")) and info["choice"] == want_h:
         say("  Checking the hedge tiles ...")
         plan_diff = hm_plan(xp, want_h, want_c)[0] != set(info["tiles"])
-    overlay_change = overlay_on and (not info or info.get("version") != VERSION or info["choice"] != want_h
+    overlay_change = overlay_on and (not info or not hm_current(info.get("version")) or info["choice"] != want_h
                                      or sorted(info["countries"]) != sorted(want_c) or bool(changed) or plan_diff)
-    lib_change = overlay_on and (not k_on or (k_h, k_hp) != (hf, hp) or knick_lib_version(xp) != VERSION
+    lib_change = overlay_on and (not k_on or (k_h, k_hp) != (hf, hp) or not hm_current(knick_lib_version(xp))
                                  or hchoice != want_h or overlay_change)
     hedge_change = can_hedge and (want_h != hchoice or overlay_change or lib_change)
     hedge_need = 0
@@ -3235,10 +3264,10 @@ def choose_settings(xp, targets, quick=False, preset=None, plan_only=False):
         say(f"    {st['files']:>6} forest files      backups kept")
     if hedge_change and overlay_on:
         plan, data_tiles = hm_plan(xp, want_h, want_c)
-        n_new = len(plan) if (not info or info.get("version") != VERSION or info["choice"] != want_h) else len(plan - set(info["tiles"]) | changed)
+        n_new = len(plan) if (not info or not hm_current(info.get("version")) or info["choice"] != want_h) else len(plan - set(info["tiles"]) | changed)
         # rough values measured on X-WORLD Pro Europe: tiles with official map data about 15 s and 2.7 MB,
         # other tiles about 2 s and 1.3 MB (this version, one CPU core)
-        full = not info or info.get("version") != VERSION or info["choice"] != want_h
+        full = not info or not hm_current(info.get("version")) or info["choice"] != want_h
         new_t = plan if full else (plan - set(info["tiles"])) | (changed & plan)
         n_d = len(new_t & set(data_tiles))
         n_p = len(new_t) - n_d
@@ -3320,7 +3349,7 @@ def choose_settings(xp, targets, quick=False, preset=None, plan_only=False):
                 hedges_restore(xp, hfiles, hlog)
         if overlay_on:
             if overlay_change:
-                only = changed if (info and info.get("version") == VERSION and info["choice"] == want_h) else None
+                only = changed if (info and hm_current(info.get("version")) and info["choice"] == want_h) else None
                 built = hm_build(xp, want_h, want_c, only=only, lib=(hf, hp))
             else:
                 built = set(info["tiles"])
@@ -3517,7 +3546,7 @@ def repair_hedges(xp):
         choice = hedge_choice_state(xp, None)
         built = set(info["tiles"]) if info else set()
         if info:
-            ch = hm_changed(xp) if info.get("version") == VERSION else None
+            ch = hm_changed(xp) if hm_current(info.get("version")) else None
             if ch is None or ch or info.get("incomplete"):
                 what = "all" if ch is None else (f"{len(ch)} tiles out of date" if ch else "")
                 if info.get("incomplete") and ch is not None:
@@ -3528,6 +3557,109 @@ def repair_hedges(xp):
             say("  Hedge overlay                  : checked, listed above simHeaven")
         knick_write(xp, k_h, k_hp, built=built, choice=choice)
         say("  Tweak library                  : checked, listed above the simHeaven libraries")
+
+
+# ---------------------------------------------------------------- profiles (1.7.1)
+# Saved settings of steps 1 and 2 in <X-Plane>/ForestDensityTweak/profiles.json - the same file the Windows window
+# uses. countries: "all" (every country with hedges, also ones added later) or a list of country keys;
+# forests: continent -> simheaven / gfv2. The templates "VFR low" and "Airliner" can be changed (saved under
+# their name); the file holds them only when changed.
+PROFILE_TEMPLATES = (
+    {"name": "VFR low", "template": "vfr", "density": 0.7, "height": 0.7, "hedges": True, "countries": "all", "towns": False, "forests": {}},
+    {"name": "Airliner", "template": "airliner", "density": 0.8, "height": 1.0, "hedges": False, "countries": "all", "towns": False, "forests": {}})
+
+
+def profiles_path(xp):
+    return os.path.join(tweak_dir(xp), "profiles.json")
+
+
+def profile_clean(o):
+    """one profile from the file (or the window) -> checked dict, None if not usable"""
+    try:
+        name = str(o.get("name") or "").strip()[:40]
+        d, h = float(o.get("density")), float(o.get("height"))
+        if not name or d <= 0 or h <= 0:
+            return None
+        c = o.get("countries")
+        c = "all" if isinstance(c, str) else [str(k) for k in (c or []) if k]
+        fo = {str(k): str(v) for k, v in (o.get("forests") or {}).items() if v in ("simheaven", "gfv2")}
+        t = o.get("template") if o.get("template") in ("vfr", "airliner") else ""
+        return {"name": name, "template": t, "density": d, "height": h, "hedges": bool(o.get("hedges")), "countries": c,
+                "towns": bool(o.get("towns")), "forests": fo}
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def read_profiles(xp):
+    found = []
+    p = profiles_path(xp)
+    try:
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8-sig") as f:
+                found = [q for q in (profile_clean(o) for o in json.load(f).get("profiles") or []) if q]
+    except (OSError, ValueError, AttributeError) as ex:
+        warn(f"  profiles.json could not be read: {ex}")
+    out = [next((q for q in found if q["template"] == t["template"]), dict(t)) for t in PROFILE_TEMPLATES]
+    return out + [q for q in found if not q["template"]]
+
+
+def write_profiles(xp, lst):
+    keep = []
+    for q in lst:
+        t = next((t for t in PROFILE_TEMPLATES if q["template"] and t["template"] == q["template"]), None)
+        if not t or q != t:
+            keep.append(q)
+    p = profiles_path(xp)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        json.dump({"format": 1, "app": f"XP12 Forest Tweak {VERSION}", "profiles": keep}, f, indent=2)
+    os.replace(p + ".tmp", p)
+
+
+def profile_preset(xp, q):
+    """profile -> preset of choose_settings (country keys; 'x<key>' = official maps of that country left out)"""
+    mk = sorted({HM_FILE_COUNTRY[k] for k, name, _r, _a, _u in HM_FILES if hm_file(name)})
+    pk = [k for k, _n, _c in pro_countries(xp)] if hm_detect(xp)["pro"] else []
+    c = []
+    if q["hedges"]:
+        for k in sorted(set(mk) | set(pk)):
+            if q["countries"] == "all" or k in q["countries"]:
+                c.append(k)
+            elif k in mk:
+                c.append("x" + k)
+        if q["towns"] and hm_file("hedgerow_map_gb.dat"):
+            c.append("towns")
+    return {"fac": q["density"], "h": q["height"], "hedges": "Knicks" if q["hedges"] else "default", "countries": c,
+            "forest_src": q["forests"] or None}
+
+
+def profile_text(q):
+    dn = {1.0: "as X-Plane", 0.8: "Natural", 0.7: "Dense", 0.6: "Very dense"}
+    hn = {1.0: "original height", 0.8: "20 % smaller", 0.7: "30 % smaller", 0.6: "40 % smaller"}
+    a = [dn.get(q["density"], f"density {q['density']:g}"), hn.get(q["height"], f"height {q['height']:g}")]
+    if not q["hedges"]:
+        a.append("no hedges")
+    elif q["countries"] == "all":
+        a.append("hedges: all countries")
+    else:
+        a.append("hedges: " + (", ".join(q["countries"]) or "no country"))
+    if q["forests"]:
+        a.append("own forest sources")
+    return ", ".join(a)
+
+
+def profile_menu(xp, targets):
+    lst = read_profiles(xp)
+    say()
+    say("  Profiles (saved in the window, file ForestDensityTweak/profiles.json):")
+    for i, q in enumerate(lst, 1):
+        say(f"  [{i}] {q['name']:<18} {profile_text(q)}")
+    a = input("  Load which profile? (number, Enter = back): ").strip()
+    if not a.isdigit() or not 1 <= int(a) <= len(lst):
+        return
+    q = lst[int(a) - 1]
+    say(f"  Profile: {q['name']}")
+    choose_settings(xp, targets, preset=profile_preset(xp, q))
 
 
 # ---------------------------------------------------------------- [5] quick switch tweak <-> original
@@ -3795,7 +3927,7 @@ def main():
         say()
         sw = "[5] Switch back to tweak" if switched_off(xp) else "[5] Switch to original"
         say("  [0] Recommended setup   [1] Choose settings   [2] Restore original   [3] Status")
-        say(f"  [4] Check & repair   {sw}   [Q] Quit")
+        say(f"  [4] Check & repair   {sw}   [6] Profiles   [Q] Quit")
         a = input("  Choice: ").strip()
         if a == "0":
             choose_settings(xp, targets, quick=True)
@@ -3809,9 +3941,11 @@ def main():
             check_repair(xp, targets)
         elif a == "5":
             switch_menu(xp, targets)
+        elif a == "6":
+            profile_menu(xp, targets)
         elif a.lower() == "q":
             return
-        if a in ("0", "1", "2", "4", "5"):
+        if a in ("0", "1", "2", "4", "5", "6"):
             _ST_CACHE[0] = None      # files may have changed: read the state again next time
 
 

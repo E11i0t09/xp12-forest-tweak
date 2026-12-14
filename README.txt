@@ -1,4 +1,4 @@
-XP12 Forest Tweak  v1.7.0
+XP12 Forest Tweak  v1.7.1
 =========================
 
 Denser forests, smaller trees if you like, and real 3D hedges, tree rows and
@@ -14,9 +14,9 @@ Resources/plugins.
 
 DOWNLOADS
 ---------
-  XP12_ForestTweak_v1.7.0_Setup.exe    Windows setup (recommended)
-  XP12_ForestTweak_v1.7.0_macOS.zip    macOS (Python 3.8+)
-  XP12_ForestTweak_v1.7.0_Linux.zip    Linux (Python 3.8+)
+  XP12_ForestTweak_v1.7.1_Setup.exe    Windows setup (recommended)
+  XP12_ForestTweak_v1.7.1_macOS.zip    macOS (Python 3.8+)
+  XP12_ForestTweak_v1.7.1_Linux.zip    Linux (Python 3.8+)
 Each one contains everything, including the hedge maps (data/) and the
 in-sim window (FlyWithLua/).
 
@@ -24,7 +24,7 @@ HOW TO USE
 ----------
 1. Quit X-Plane.
    Then start it:
-   Windows: run XP12_ForestTweak_v1.7.0_Setup.exe, then the shortcut
+   Windows: run XP12_ForestTweak_v1.7.1_Setup.exe, then the shortcut
             "Forest Tweak" in your X-Plane 12 folder
    macOS:   double-click Start_ForestTweak_macOS.command
             (first time: right-click > Open > Open)
@@ -42,10 +42,12 @@ WHAT YOU CAN SET
   recommended), Very dense (2.8x) or your own value
 - Tree height: original, or 20 / 30 / 40 % smaller (30 % recommended)
 - Hedges & Knicks: on/off, countries on a map. Official maps for Germany
-  (11 of 16 states), Denmark, Netherlands, Austria, France, single trees in
-  England and Wales; with simHeaven also its OpenStreetMap hedges
+  (11 of 16 states), Denmark, Netherlands, Austria, France, Czech Republic,
+  single trees in England and Wales; with simHeaven also its OpenStreetMap hedges
 - Trees in towns (England and Wales): off by default
 - Forests from simHeaven or Global Forests v2 (only if you have both)
+- Profiles: save your settings under a name and load them again
+  (VFR low and Airliner are ready-made and can be changed)
 
 
 I DON'T SEE A DIFFERENCE

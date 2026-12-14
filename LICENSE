@@ -46,6 +46,8 @@ changes in data/DATA_LICENSES.txt):
                         Forestry Commission - National Trees Outside Woodland Map ((c) Forestry Commission
                         copyright and/or database right 2025); Welsh Government - Trees Outside of Woodlands;
                         contains OS data (c) Crown copyright and database right 2026 (OS Open Built Up Areas)
+  hedgerow_map_cz.dat   Ministerstvo zemedelstvi CR, SZIF - LPIS Krajinny prvek Ceske republiky
+                        (revision 2025-08-01). CC BY 4.0
 Changes for all map files: only the outlines and the type (hedge / hedgebank, tree row, copse, single tree) are
 kept, coordinates converted to ETRS89 / UTM 32N (EPSG:4647), rounded to 0.1 m (files of 1.7: 1 m) and stored in a
 compact format.

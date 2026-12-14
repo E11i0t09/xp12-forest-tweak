@@ -1,6 +1,6 @@
 <#
   XP12 Forest Tweak  -  Windows
-  Version 1.7.0 (2026-12-11)   https://github.com/E11i0t09/xp12-forest-tweak
+  Version 1.7.1 (2026-12-15)   https://github.com/E11i0t09/xp12-forest-tweak
 
   Denser forests and optionally smaller trees for X-Plane 12 - for vanilla X-Plane,
   simHeaven X-World and Global Forests v2 (one tool for all; if Global Forests v2 is
@@ -50,7 +50,7 @@
 #>
 
 $ErrorActionPreference = 'Stop'
-$Version    = '1.7.0'
+$Version    = '1.7.1'
 $TestedXP   = '12.4'          # X-Plane version the tool was tested with
 $Repo       = 'E11i0t09/xp12-forest-tweak'
 $Threshold  = 3.1             # files with a smaller tree spacing are grass/shrubs/hedges -> kept
@@ -103,11 +103,48 @@ function TLog([string]$msg) {
 #  - ScaleMeshes: multiplies x/y/z of the VERTEX lines of the given 3D meshes, everything else byte for byte
 #  - Gzip / Gunzip: compressed backup of the original file before its 3D meshes are changed
 #  - Sha256 / Sha256Gz: checksum of the original file, checked before a restore
-# PowerShell compiles this C# into a temporary .NET file in the Temp folder at every start. Some antivirus
-# programs flag such files (false positive) - then a clear message is shown instead of a cryptic error.
+# 1.7.1: the C# part is compiled only once into %LOCALAPPDATA%\ForestDensityTweak\bin (file name = checksum
+# of the code, so a new version compiles again) and loaded from there at every later start. Before 1.7.1
+# PowerShell compiled it into a new random .NET file in the Temp folder at every start, which some antivirus
+# programs flagged (false positive). If the folder can not be used, the old way (Temp) is the fallback.
+function Import-FdtType([string]$TypeName, [string]$Code, [string[]]$Refs) {
+    if ($TypeName -as [type]) { return }
+    $ta = @{ TypeDefinition = $Code }
+    if ($Refs) { $ta.ReferencedAssemblies = $Refs }
+    $bin = $null
+    try {
+        if (-not $env:LOCALAPPDATA) { throw 'no LOCALAPPDATA' }
+        $bin = Join-Path $env:LOCALAPPDATA 'ForestDensityTweak\bin'
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $key = $Code + '|' + ($Refs -join ',') + '|' + $PSVersionTable.PSEdition + '|' + [Environment]::Version
+        $h = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))[0..7] | ForEach-Object { $_.ToString('x2') })
+        $dll = Join-Path $bin "$TypeName-$h.dll"
+        if (-not (Test-Path -LiteralPath $dll)) {
+            New-Item -ItemType Directory -Force -Path $bin | Out-Null
+            $tmp = Join-Path $bin "$TypeName-$h-$PID.tmp.dll"
+            # the compiler's own temporary files also go into this folder, not into Temp
+            $oldTmp = $env:TMP; $oldTemp = $env:TEMP
+            try {
+                $env:TMP = $bin; $env:TEMP = $bin
+                Add-Type @ta -OutputAssembly $tmp -OutputType Library -ErrorAction Stop
+            } finally { $env:TMP = $oldTmp; $env:TEMP = $oldTemp }
+            if (-not (Test-Path -LiteralPath $dll)) { Move-Item -LiteralPath $tmp -Destination $dll -ErrorAction Stop }
+            else { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+            # older builds of this type (other versions of the tool): remove, if not in use
+            Get-ChildItem -LiteralPath $bin -Filter "$TypeName-*.dll" -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -ne $dll } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+        }
+        if (-not ($TypeName -as [type])) { Add-Type -Path $dll -ErrorAction Stop }
+    } catch {
+        if ($TypeName -as [type]) { return }
+        $script:FdtBinNote = "C# part not cached in $bin ($($_.Exception.Message)) - compiled in Temp"
+        Add-Type @ta -ErrorAction Stop
+    }
+}
+
 try {
 if (-not ('FdtMesh14' -as [type])) {
-Add-Type -TypeDefinition @"
+Import-FdtType 'FdtMesh14' @"
 using System; using System.IO; using System.IO.Compression; using System.Collections.Generic; using System.Globalization; using System.Text; using System.Security.Cryptography;
 public static class FdtMesh14 {
     static bool Ws(byte b) { return b == 32 || b == 9; }
@@ -190,7 +227,7 @@ public static class FdtMesh14 {
         return outp;
     }
 }
-"@
+"@ @()
 }
 
 # Hedge overlay: reads the official hedge maps (hedgerow_map_*.dat, shipped with the tool) and the simHeaven
@@ -198,9 +235,9 @@ public static class FdtMesh14 {
 if (-not ('FdtHedgeMap' -as [type])) {
     try { Add-Type -AssemblyName System.IO.Compression -ErrorAction SilentlyContinue } catch { }
     # Windows PowerShell 5.1 needs the ZIP assembly listed; PowerShell 7 references it by default
-    $kmArgs = @{}
-    if ($PSVersionTable.PSEdition -eq 'Desktop') { $kmArgs.ReferencedAssemblies = @('System.IO.Compression') }
-Add-Type @kmArgs -TypeDefinition @"
+    $kmRefs = @()
+    if ($PSVersionTable.PSEdition -eq 'Desktop') { $kmRefs = @('System.IO.Compression') }
+Import-FdtType 'FdtHedgeMap' @"
 using System; using System.IO; using System.IO.Compression; using System.Collections.Generic; using System.Text; using System.Security.Cryptography;
 // Hedge overlay: official hedge maps + simHeaven hedges/tree rows -> X-Plane DSF tiles.
 // Same algorithm as the macOS/Linux version (step by step, same results byte for byte).
@@ -687,7 +724,7 @@ public static class FdtHedgeMap {
         return Cat(body, md5);
     }
 }
-"@
+"@ $kmRefs
 }
 
 } catch {
@@ -695,9 +732,9 @@ public static class FdtHedgeMap {
     Write-Host '  ERROR: Windows could not prepare the fast part of the tool (C# code compiled by PowerShell).' -ForegroundColor Red
     Write-Host "  $($_.Exception.Message)" -ForegroundColor Red
     Write-Host ''
-    Write-Host '  If your antivirus reported a file in your Temp folder: that is a false positive. PowerShell' -ForegroundColor Yellow
-    Write-Host '  compiles the C# part of XP12_ForestTweak.ps1 (readable in the script) into a temporary .NET' -ForegroundColor Yellow
-    Write-Host '  file at every start. Allow it, or pause the antivirus while the tool runs.' -ForegroundColor Yellow
+    Write-Host '  If your antivirus reported a file: that is a false positive. PowerShell compiles the C# part' -ForegroundColor Yellow
+    Write-Host '  of XP12_ForestTweak.ps1 (readable in the script) once into a .NET file in the folder' -ForegroundColor Yellow
+    Write-Host "  $env:LOCALAPPDATA\ForestDensityTweak - add this folder as an exception in your antivirus." -ForegroundColor Yellow
     Write-Host '  Details: README, section "Antivirus warning (Windows)".' -ForegroundColor Yellow
     if ($FdtLib) { throw "Windows could not prepare the fast part of the tool: $($_.Exception.Message)" }
     exit 1
@@ -864,6 +901,10 @@ function Start-UpdateCheck {
     } catch { return $null }
 }
 
+# 1.7.1: hedge tiles and the hedge library built by this version or later are still current (same build);
+# raise it only when the way hedges are built changes - then Apply / Check & repair rebuilds them
+$HmBuild = '1.7.0'
+function Test-HmCurrent([string]$v) { [bool]$v -and (Get-VTuple $v) -ge (Get-VTuple $HmBuild) }
 function Get-VTuple([string]$s) { $n = @([regex]::Matches($s, '\d+') | Select-Object -First 3 | ForEach-Object { [int]$_.Value }); while ($n.Count -lt 3) { $n += 0 }; ($n[0] * 1000000 + $n[1] * 1000 + $n[2]) }
 
 function Show-EnvHints($xp, $targets, $gf, $verShort, $verLong) {
@@ -1619,7 +1660,7 @@ $HmFiles = @(
     @('ni', 'hedgerow_map_ni.dat', 'Niedersachsen, Bremen, Hamburg', '(c) ML/SLA Niedersachsen/CC BY 4.0 - Landschaftselemente in Niedersachsen, Bremen und Hamburg',
       'https://www.geoportal.de/info/c0f447eb-151b-42a7-bdd0-e99b1062f67c'),
     @('nrw', 'hedgerow_map_nrw.dat', 'Nordrhein-Westfalen', 'Land NRW - Landschaftselemente in NRW (2026-11-07), dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)',
-      'https://registry.gdi-de.org/id/de.nw/58e29eac-1ba0-4044-ab8d-f95d52fe220c'),
+      'https://www.geoportal.de/info/20b65205-78b3-4b36-8482-5e40a24010ff'),
     @('by', 'hedgerow_map_by.dat', 'Bayern', 'Bayerisches Staatsministerium fuer Ernaehrung, Landwirtschaft, Forsten und Tourismus - InVeKoS Landschaftselemente, CC BY 4.0',
       'https://www.geoportal.de/info/2bf51905-de03-4a56-93c4-1bea034b3a4d'),
     @('bb', 'hedgerow_map_bb.dat', 'Brandenburg', '(c)MLEUV, dl-de/by-2-0, Daten veraendert - Ministerium fuer Land- und Ernaehrungswirtschaft, Umwelt und Verbraucherschutz Brandenburg, InVeKoS Landschaftselemente BB (2026-11-07) (www.govdata.de/dl-de/by-2-0)',
@@ -1629,7 +1670,7 @@ $HmFiles = @(
     @('th', 'hedgerow_map_th.dat', 'Thueringen', '(c) GDI-Th - INSPIRE TH InVeKoS LPIS Landschaftselemente (TLLLR), CC BY 4.0',
       'https://data.europa.eu/data/datasets/698a37a6-d765-4f12-bf8b-6a433aee888f'),
     @('st', 'hedgerow_map_st.dat', 'Sachsen-Anhalt', 'Ministerium fuer Wirtschaft, Tourismus, Landwirtschaft und Forsten des Landes Sachsen-Anhalt - INSPIRE ST Bodenbedeckung InVeKoS, dl-de/by-2-0 (www.govdata.de/dl-de/by-2-0)',
-      'https://registry.gdi-de.org/id/de.st/mwl.lc'),
+      'https://www.geoportal.de/info/8EE3BF04-F131-4C48-8940-338B9C81D8C1'),
     @('sl', 'hedgerow_map_sl.dat', 'Saarland', '(c) GDI-SL 2026 - INSPIRE SL Bodenbedeckung Landschaftselemente, CC BY 4.0',
       'https://www.geoportal.de/info/fab55608-b1af-4672-bbd6-4ddd44853ed2'),
     @('dk', 'hedgerow_map_dk.dat', 'Denmark', 'Slots- og Kulturstyrelsen - Beskyttede sten- og jorddiger, CC0 1.0',
@@ -1641,9 +1682,11 @@ $HmFiles = @(
     @('fr', 'hedgerow_map_fr.dat', 'France', 'IGN - BD TOPO, theme haie (BD HAIE), Licence Ouverte 2.0 (etalab-2.0)',
       'https://www.data.gouv.fr/datasets/675871b56e60265b46ab3564'),
     @('gb', 'hedgerow_map_gb.dat', 'England and Wales (single trees)', 'Forestry Commission - National Trees Outside Woodland Map (England, (c) Forestry Commission copyright and/or database right 2025); Welsh Government - Trees Outside of Woodlands (Wales); Ordnance Survey - OS Open Built Up Areas (contains OS data (c) Crown copyright and database right 2026). Contains public sector information licensed under the Open Government Licence v3.0',
-      'https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072'))
+      'https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072'),
+    @('cz', 'hedgerow_map_cz.dat', 'Czech Republic', 'Ministerstvo zemedelstvi CR (Ministry of Agriculture), SZIF - LPIS Krajinny prvek Ceske republiky (revision 2025-08-01), CC BY 4.0',
+      'https://geoportal.gov.cz/php/micka/record/basic/660eae12-b7d4-4b6f-9fb2-191a47c0a8017c'))
 # official map file -> country key (the window can leave out the maps of a country: token 'x<key>' in the countries)
-$HmFileCountry = @{ sh = 'de'; ni = 'de'; nrw = 'de'; by = 'de'; bb = 'de'; he = 'de'; th = 'de'; st = 'de'; sl = 'de'; dk = 'dk'; nl = 'bnl'; at = 'at'; fr = 'fr'; gb = 'gb' }
+$HmFileCountry = @{ sh = 'de'; ni = 'de'; nrw = 'de'; by = 'de'; bb = 'de'; he = 'de'; th = 'de'; st = 'de'; sl = 'de'; dk = 'dk'; nl = 'bnl'; at = 'at'; fr = 'fr'; gb = 'gb'; cz = 'cz' }
 $ProHedgeFac = @('simheaven/ground/hedge_low.fac', 'simheaven/ground/hedge_high.fac')
 $ProHedgeFor = @('simheaven/ground/hedge_low.for', 'simheaven/ground/hedge_high.for')
 $RowVPath    = 'simheaven/forests/random_tree.for'
@@ -1654,8 +1697,9 @@ $CountryTable = @(@('de', 'Germany', @{ 47 = @(7, 13); 48 = @(7, 13); 49 = @(6, 
                @('bnl', 'Benelux', @{ 49 = @(5, 6); 50 = @(2, 6); 51 = @(2, 6); 52 = @(3, 7); 53 = @(4, 7) }),
                @('at', 'Austria', @{ 46 = @(9, 16); 47 = @(9, 17); 48 = @(12, 17) }),
                @('ch', 'Switzerland', @{ 45 = @(8, 9); 46 = @(5, 10); 47 = @(5, 10) }),
-               @('gb', 'Great Britain', @{ 49 = @(-7, -6); 50 = @(-6, 0); 51 = @(-6, 1); 52 = @(-6, 1); 53 = @(-5, 0); 54 = @(-4, -1); 55 = @(-4, -2) }),
-               @('fr', 'France', @{ 41 = @(8, 9); 42 = @(-2, 9); 43 = @(-2, 9); 44 = @(-2, 7); 45 = @(-2, 7); 46 = @(-3, 6); 47 = @(-5, 7); 48 = @(-6, 8); 49 = @(-2, 8); 50 = @(1, 4); 51 = @(2, 2) }))
+               @('gb', 'England and Wales', @{ 49 = @(-7, -6); 50 = @(-6, 0); 51 = @(-6, 1); 52 = @(-6, 1); 53 = @(-5, 0); 54 = @(-4, -1); 55 = @(-4, -2) }),
+               @('fr', 'France', @{ 41 = @(8, 9); 42 = @(-2, 9); 43 = @(-2, 9); 44 = @(-2, 7); 45 = @(-2, 7); 46 = @(-3, 6); 47 = @(-5, 7); 48 = @(-6, 8); 49 = @(-2, 8); 50 = @(1, 4); 51 = @(2, 2) }),
+               @('cz', 'Czech Republic', @{ 48 = @(13, 17); 49 = @(12, 18); 50 = @(12, 18); 51 = @(14, 15) }))
 $ChoiceNames = @{ 'default' = 'original'; 'enhanced' = 'green hedges'; 'Knicks' = 'green hedges + hedgebanks (Knicks)' }
 
 function TK([int]$s, [int]$w) { "$s,$w" }
@@ -1892,7 +1936,7 @@ function Build-HedgeOverlay($xp, [string]$choice, $countries, $only, $lib) {
     $tset = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($t in $tiles) { [void]$tset.Add($t) }
     $info0 = Get-HmInfo $xp
     $old = @{}
-    if ($info0 -and $info0.Version -eq $Version -and $info0.Choice -eq $choice) { $old = $info0.Tiles }
+    if ($info0 -and (Test-HmCurrent $info0.Version) -and $info0.Choice -eq $choice) { $old = $info0.Tiles }
     # remove tiles that are not wanted any more (also those of older versions)
     $keep = @{}; foreach ($t in $tiles) { $sw = Split-TK $t; $keep[(Split-Path -Leaf (Get-ShTileRel $sw[0] $sw[1]))] = $true }
     $end = Join-Path $d 'Earth nav data'
@@ -1995,7 +2039,7 @@ function Get-HedgeHint($xp) {
     if (-not (Get-KnickInfo $xp).On) { return '' }
     $info = Get-HmInfo $xp
     if (-not $info) { return '' }
-    if ($info.Version -ne $Version) { return 'built with an older version - run Check & repair [4] to update them' }
+    if (-not (Test-HmCurrent $info.Version)) { return 'built with an older version - run Check & repair [4] to update them' }
     if ($info.Incomplete) { return 'building was interrupted - run Check & repair [4] to finish it' }
     $ch = Get-HmChanged $xp
     if ($ch.Count) { return "hedge maps or simHeaven changed since they were built ($($ch.Count) tiles) - run Check & repair [4]" }
@@ -2005,6 +2049,19 @@ function Get-HedgeHint($xp) {
 function Get-HmMapSig {
     # official map files that come with the tool and their sizes ("sh:6516538 ni:..."), kept in hedgerow_map.txt
     @(foreach ($f in $HmFiles) { $p = Get-HmFile $f[1]; if ($p) { "$($f[0]):$((Get-Item -LiteralPath $p).Length)" } }) -join ' '
+}
+function Get-HmNewMaps($xp) {
+    # 1.7.1: country keys whose official map file is new or changed since the hedges were built (e.g. after a tool
+    # update with a new country), without countries left out with 'x<key>' - shown as "New maps: ..." in the window
+    $info = Get-HmInfo $xp
+    if (-not $info -or -not $info.HasMaps -or -not (Get-KnickInfo $xp).On) { return @() }
+    $out = @()
+    foreach ($m2 in ((Get-HmMapSig) -split ' ')) {
+        $kv = $m2.Split(':'); if ($kv.Count -ne 2 -or $info.Maps[$kv[0]] -eq $kv[1]) { continue }
+        $c = $HmFileCountry[$kv[0]]
+        if ($c -and @($info.Countries) -notcontains "x$c" -and $out -notcontains $c) { $out += $c }
+    }
+    return $out
 }
 function Get-HmChanged($xp) {
     # tiles whose simHeaven source changed since they were built (e.g. after a simHeaven update), and (1.7) the
@@ -2439,14 +2496,14 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
     }
     # tiles the plan wants that are not built (or built ones it does not want), e.g. after an earlier version
     $planDiff = $false
-    if ($info -and $overlayOn -and $info.Version -eq $Version -and $info.Choice -eq $want) {
+    if ($info -and $overlayOn -and (Test-HmCurrent $info.Version) -and $info.Choice -eq $want) {
         Write-Host '  Checking the hedge tiles ...'
         $plan0 = Get-HmWant $xp $want $wantC
         if ($plan0.Count -ne $info.Tiles.Count) { $planDiff = $true }
         else { foreach ($t in $plan0) { if (-not $info.Tiles.ContainsKey($t)) { $planDiff = $true; break } } }
     }
-    $overlayChange = $overlayOn -and ((-not $info) -or $info.Version -ne $Version -or $info.Choice -ne $want -or ((@($info.Countries | Sort-Object) -join ' ') -ne (@($wantC | Sort-Object) -join ' ')) -or $changed.Count -gt 0 -or $planDiff)
-    $libChange = $overlayOn -and ((-not $ki.On) -or $ki.H -ne $hf -or $ki.HP -ne $hp -or (Get-KnickLibVersion $xp) -ne $Version -or $hchoice -ne $want -or $overlayChange)
+    $overlayChange = $overlayOn -and ((-not $info) -or (-not (Test-HmCurrent $info.Version)) -or $info.Choice -ne $want -or ((@($info.Countries | Sort-Object) -join ' ') -ne (@($wantC | Sort-Object) -join ' ')) -or $changed.Count -gt 0 -or $planDiff)
+    $libChange = $overlayOn -and ((-not $ki.On) -or $ki.H -ne $hf -or $ki.HP -ne $hp -or (-not (Test-HmCurrent (Get-KnickLibVersion $xp))) -or $hchoice -ne $want -or $overlayChange)
     $hedgeChange = $canHedge -and ($want -ne $hchoice -or $overlayChange -or $libChange)
     $hedgeNeed = [long]0; $planTiles = 0; $planNew = 0; $planSec = 0.0
     Write-Host ''
@@ -2476,7 +2533,7 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
     if ($forestChange) { Write-Host ('    {0,6} forest files      backups kept' -f $st.Files) }
     if ($hedgeChange -and $overlayOn) {
         $plan = Get-HmWant $xp $want $wantC
-        if ((-not $info) -or $info.Version -ne $Version -or $info.Choice -ne $want) { $nNew = $plan.Count }
+        if ((-not $info) -or (-not (Test-HmCurrent $info.Version)) -or $info.Choice -ne $want) { $nNew = $plan.Count }
         else { $nNew = @($plan | Where-Object { -not $info.Tiles.ContainsKey($_) -or $changed.Contains($_) }).Count }
         # rough values measured on X-WORLD Pro Europe: tiles with official map data about 1.1 s and 2.7 MB,
         # other tiles about 0.3 s and 1.3 MB (Windows)
@@ -2544,7 +2601,7 @@ function Invoke-ChooseSettings($xp, $targets, [switch]$Quick, [hashtable]$Preset
         if ($overlayOn) {
             if ($overlayChange) {
                 $only = $null      # $null = build all tiles (a HashSet must not go through 'if' output, it would be unrolled)
-                if ($info -and $info.Version -eq $Version -and $info.Choice -eq $want) { $only = $changed }
+                if ($info -and (Test-HmCurrent $info.Version) -and $info.Choice -eq $want) { $only = $changed }
                 $built = Build-HedgeOverlay $xp $want $wantC $only @($hf, $hp)
             } else {
                 $built = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($k in $info.Tiles.Keys) { [void]$built.Add($k) }
@@ -2882,6 +2939,69 @@ function Repair-Sides($xp, $targets) {
     return $fixed
 }
 
+# ---------------------------------------------------------------- profiles (1.7.1)
+# Saved settings in <X-Plane>\ForestDensityTweak\profiles.json (made in the window; the console version only loads
+# them). Templates 'VFR low' and 'Airliner' are used when the file has no changed version of them.
+$ProfileTemplates = @(
+    [ordered]@{ name = 'VFR low'; template = 'vfr'; density = 0.7; height = 0.7; hedges = $true; countries = 'all'; towns = $false; forests = [ordered]@{} },
+    [ordered]@{ name = 'Airliner'; template = 'airliner'; density = 0.8; height = 1.0; hedges = $false; countries = 'all'; towns = $false; forests = [ordered]@{} })
+function Get-Profiles($xp) {
+    $file = @()
+    $p = Join-Path (Get-TweakDir $xp) 'profiles.json'
+    try {
+        if (Test-Path -LiteralPath $p) {
+            $j = [IO.File]::ReadAllText($p) | ConvertFrom-Json
+            foreach ($o in @($j.profiles)) {
+                if (-not $o -or -not $o.name -or [double]$o.density -le 0 -or [double]$o.height -le 0) { continue }
+                $fo = [ordered]@{}
+                if ($o.forests) { foreach ($pr in $o.forests.PSObject.Properties) { if ([string]$pr.Value -in @('simheaven', 'gfv2')) { $fo[[string]$pr.Name] = [string]$pr.Value } } }
+                if ($o.countries -is [string]) { $c = 'all' } else { $c = [string[]]@(@($o.countries) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
+                $t = [string]$o.template; if ($t -notin @('vfr', 'airliner')) { $t = '' }
+                $file += [ordered]@{ name = ([string]$o.name).Trim(); template = $t; density = [double]$o.density; height = [double]$o.height
+                                     hedges = [bool]$o.hedges; countries = $c; towns = [bool]$o.towns; forests = $fo }
+            }
+        }
+    } catch { Warn "  profiles.json could not be read: $($_.Exception.Message)" }
+    $out = New-Object System.Collections.ArrayList
+    foreach ($t in $ProfileTemplates) { $f = @($file | Where-Object { $_.template -eq $t.template }) | Select-Object -First 1; [void]$out.Add($(if ($f) { $f } else { $t })) }
+    foreach ($f in $file) { if (-not $f.template) { [void]$out.Add($f) } }
+    return , $out
+}
+function ConvertTo-ProfilePreset($xp, $f) {
+    # profile -> preset of Invoke-ChooseSettings (same tokens as the window: country keys, 'x<key>' = official maps left out)
+    $mk = @(foreach ($h in $HmFiles) { if (Get-HmFile $h[1]) { $HmFileCountry[$h[0]] } }) | Sort-Object -Unique
+    $pk = @(); if ((Get-HmDetect $xp).Pro.Count) { $pk = @((Get-ProCountries $xp) | ForEach-Object { $_[0] }) }
+    $c = @()
+    if ($f.hedges) {
+        foreach ($k in @(@($mk) + @($pk) | Sort-Object -Unique)) {
+            $sel = $f.countries -is [string] -or @($f.countries) -contains $k
+            if ($sel) { $c += $k } elseif (@($mk) -contains $k) { $c += "x$k" }
+        }
+        if ($f.towns -and (Get-HmFile 'hedgerow_map_gb.dat')) { $c += 'towns' }
+    }
+    $fs = $null; if ($f.forests.Count) { $fs = $f.forests }
+    @{ Fac = [double]$f.density; H = [double]$f.height; Hedges = $(if ($f.hedges) { 'Knicks' } else { 'default' }); Countries = @($c); ForestSrc = $fs }
+}
+function Get-ProfileText($f) {
+    $dn = @{ 1.0 = 'as X-Plane'; 0.8 = 'Natural'; 0.7 = 'Dense'; 0.6 = 'Very dense' }; $hn = @{ 1.0 = 'original height'; 0.8 = '20 % smaller'; 0.7 = '30 % smaller'; 0.6 = '40 % smaller' }
+    $a = @($(if ($dn.ContainsKey($f.density)) { $dn[$f.density] } else { "density $($f.density.ToString([Globalization.CultureInfo]::InvariantCulture))" }))
+    $a += $(if ($hn.ContainsKey($f.height)) { $hn[$f.height] } else { "height $($f.height.ToString([Globalization.CultureInfo]::InvariantCulture))" })
+    $a += $(if (-not $f.hedges) { 'no hedges' } elseif ($f.countries -is [string]) { 'hedges: all countries' } elseif (@($f.countries).Count) { "hedges: $(@($f.countries) -join ', ')" } else { 'hedges: no country' })
+    if ($f.forests.Count) { $a += 'own forest sources' }
+    $a -join ', '
+}
+function Invoke-ProfileMenu($xp, $targets) {
+    $l = Get-Profiles $xp
+    Write-Host ''
+    Write-Host '  Profiles (saved in the window, file ForestDensityTweak\profiles.json):'
+    for ($i = 0; $i -lt $l.Count; $i++) { Write-Host ("  [{0}] {1,-18} {2}" -f ($i + 1), $l[$i].name, (Get-ProfileText $l[$i])) }
+    $a = (Read-Host '  Load which profile? (number, Enter = back)').Trim()
+    $n = 0
+    if (-not [int]::TryParse($a, [ref]$n) -or $n -lt 1 -or $n -gt $l.Count) { return }
+    Write-Host "  Profile: $($l[$n - 1].name)"
+    Invoke-ChooseSettings $xp $targets -Preset (ConvertTo-ProfilePreset $xp $l[$n - 1])
+}
+
 function Invoke-SwitchMenu($xp, $targets) {
     if (Test-Blocked) { return }
     if (Test-SwitchedOff $xp) {
@@ -2984,7 +3104,7 @@ function Repair-Hedges($xp) {
         if ($info) {
             foreach ($t in $info.Tiles.Keys) { [void]$built.Add($t) }
             $ch = $null
-            if ($info.Version -eq $Version) { $ch = Get-HmChanged $xp }
+            if ((Test-HmCurrent $info.Version)) { $ch = Get-HmChanged $xp }
             if ($null -eq $ch -or $ch.Count -or $info.Incomplete) {
                 $what = if ($null -eq $ch) { 'all tiles out of date' } elseif ($ch.Count) { "$($ch.Count) tiles out of date" } else { '' }
                 if ($info.Incomplete -and $null -ne $ch) { $what = $(if ($what) { "$what, " } else { '' }) + 'interrupted build' }
@@ -3084,6 +3204,7 @@ try {
     $gf = @(Find-GFv2 $xp)
     $targets = @(Get-Targets $xp $gf)
     TLog "start $Version (Windows, PowerShell $($PSVersionTable.PSVersion)), X-Plane $($ver[1]) at $xp, folders: $((@($targets | ForEach-Object { Rel $xp $_ })) -join ', ')"
+    if ($script:FdtBinNote) { TLog $script:FdtBinNote }
     Write-Host "  Folders : $((@($targets | ForEach-Object { Rel $xp $_ })) -join ', ')"
     if (Test-XPRunning) { Warn '  X-Plane is running - please quit it before changing anything.' }
     foreach ($l in (Get-HmSourceReport $xp)) { TLog "simHeaven: $l" }
@@ -3121,7 +3242,7 @@ try {
         Write-Host ''
         $sw = if (Test-SwitchedOff $xp) { '[5] Switch back to tweak' } else { '[5] Switch to original' }
         Write-Host '  [0] Recommended setup   [1] Choose settings   [2] Restore original   [3] Status'
-        Write-Host "  [4] Check & repair   $sw   [Q] Quit"
+        Write-Host "  [4] Check & repair   $sw   [6] Profiles   [Q] Quit"
         $menuKey = (Read-Host '  Choice').Trim()
         switch -Regex ($menuKey) {
             '^0$'    { Invoke-ChooseSettings $xp $targets -Quick }
@@ -3130,9 +3251,10 @@ try {
             '^3$'    { Show-Status $xp $targets }
             '^4$'    { Invoke-CheckRepair $xp $targets }
             '^5$'    { Invoke-SwitchMenu $xp $targets }
+            '^6$'    { Invoke-ProfileMenu $xp $targets }
             '^[qQ]$' { return }
         }
-        if ($menuKey -match '^[01245]$') { $script:StCache = $null }      # files may have changed: read the state again next time
+        if ($menuKey -match '^[012456]$') { $script:StCache = $null }      # files may have changed: read the state again next time
     }
 } catch {
     Write-Host ''

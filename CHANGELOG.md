@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1
+- **Czech Republic:** hedges, tree rows, field copses and single trees for the whole country, from the official landscape feature map of the Czech Ministry of Agriculture. After the update the window shows the new hedge tiles and builds them with *Apply*; step 2 can switch the country off.
+- **Profiles:** save your settings under a name and load them again with one click – for example one for low VFR flights and one for airliners. Two ready-made profiles (*VFR low* and *Airliner*) can be changed to your liking. Loading only fills in steps 1 and 2; nothing changes before *Apply*. The console menu can load them too (*[6] Profiles*).
+- **Antivirus (Windows):** the tool no longer creates a new temporary file at every start. Its fast part is prepared once and kept in `%LOCALAPPDATA%\ForestDensityTweak` – if your antivirus complains once, add this folder as an exception.
+- **macOS and Linux: update from the window.** *Update now* downloads the new version from GitHub, checks it and replaces the files, then the window simply reloads – as on Windows.
+- Fix (Windows): the *Custom* tiles in step 1 cut off their value box.
+- Fixed two dataset links in the credits (North Rhine-Westphalia, Saxony-Anhalt).
+
 ## 1.7.0
 - **3D hedges without simHeaven:** hedges, tree rows and copses are placed from official maps and drawn with X-Plane's own trees, so plain X-Plane gets them too. With simHeaven, its hedges are added in regions without such maps.
 - **Many new regions:** Hesse, Thuringia, Saxony-Anhalt and Saarland (11 German states now), the Netherlands, Austria, all of France, and single trees, groups of trees and small woods in England and Wales. Each country can be switched on or off on a map.
