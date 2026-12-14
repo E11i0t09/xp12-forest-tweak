@@ -33,7 +33,7 @@ DirExistsWarning=no
 AppendDefaultDirName=no
 LicenseFile=..\LICENSE
 SetupIconFile=forest.ico
-UninstallDisplayIcon={app}\forest.ico
+UninstallDisplayIcon={app}\XP12_ForestTweak.ico
 UninstallDisplayName=XP12 Forest Tweak
 OutputDir=out
 OutputBaseFilename=XP12_ForestTweak_v{#AppVer}_Setup
@@ -90,18 +90,20 @@ Source: "..\FlyWithLua\ForestDensityToggle.lua"; DestDir: "{app}\FlyWithLua"; Fl
 Source: "..\FlyWithLua\ForestDensityToggle.lua"; DestDir: "{code:XPDir}\Resources\plugins\FlyWithLua\Scripts"; Tasks: lua; Flags: ignoreversion
 Source: "..\Windows\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
-Source: "forest.ico"; DestDir: "{app}"; Flags: ignoreversion
+; 1.7.1: new name - the old forest.ico is kept open by a running window of 1.7.0 and could not be replaced (code 5)
+Source: "forest.ico"; DestDir: "{app}"; DestName: "XP12_ForestTweak.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{code:XPDir}\Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Comment: "XP12 Forest Tweak"
-Name: "{userprograms}\XP12 Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Tasks: startmenu
-Name: "{userdesktop}\XP12 Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\forest.ico"; Tasks: desktopicon
+Name: "{code:XPDir}\Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\XP12_ForestTweak.ico"; Comment: "XP12 Forest Tweak"
+Name: "{userprograms}\XP12 Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\XP12_ForestTweak.ico"; Tasks: startmenu
+Name: "{userdesktop}\XP12 Forest Tweak"; Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\XP12_ForestTweak.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{#CH}"; Parameters: """{#PS}"" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\XP12_ForestTweak_Gui.ps1"""; WorkingDir: "{app}"; Description: "{cm:RunNow}"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\installed_by_setup.txt"
+Type: files; Name: "{app}\forest.ico"
 Type: filesandordirs; Name: "{app}\_update_backup"
 ; 1.7.1: the compiled C# part of the tool (cache, made again at the next start)
 Type: filesandordirs; Name: "{localappdata}\ForestDensityTweak\bin"
