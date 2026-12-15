@@ -4,7 +4,7 @@
 
 > **Free community project – not for sale.** Free to use for everyone, including companies and flight schools. See [License](#license).
 
-Even with the vegetation slider at maximum, X-Plane 12 forests often look thin: the slider can never go above the density written in the forest files (`.for`). This tool changes those files – safely, and you can undo it at any time. *Dense* (0.7) ≈ twice as many trees.
+Even with the vegetation slider at maximum, X-Plane 12 forests often look thin: the slider can never go above the density written in the forest files (`.for`). This tool changes those files – safely, and you can undo it at any time. *Dense* ≈ twice as many trees.
 
 ## Screenshots
 
@@ -42,7 +42,7 @@ The tool (Windows; on macOS and Linux the same window opens in your browser):
 
 ## Features
 
-- **Denser forests:** *Natural* 0.8, *Dense* 0.7, *Very dense* 0.6 or your own value
+- **Denser forests:** *Natural* (≈ 1.5× trees), *Dense* (≈ 2×), *Very dense* (≈ 2.8×) or *Custom*
 - **Smaller trees (optional):** realistic height profile, the 3D tree models are scaled too
 - **Hedges & Knicks (optional):** 3D hedges 4–5 m with the four seasons, tree rows and field copses – from official maps, with or without simHeaven
 - **Official maps** for 7 countries – see [Countries](#countries)
@@ -77,8 +77,8 @@ More: [Starting on each system](#starting-on-each-system).
 
 ## What you can set
 
-- **Forest density** (worldwide): *Natural* (≈ 1.5× trees), *Dense* (≈ 2×, recommended), *Very dense* (≈ 2.8×) or your own value.
-- **Tree height:** original, or 20 / 30 / 40 % smaller (30 % recommended).
+- **Forest density** (worldwide): *Natural* (≈ 1.5× trees), *Dense* (≈ 2×, recommended), *Very dense* (≈ 2.8×) or *Custom*.
+- **Tree height:** *Original*, 20 / 30 / 40 % smaller (30 % recommended) or *Custom*.
 - **Hedges & Knicks:** on or off, countries on a map. Official maps for Germany (11 of 16 states), Denmark, the Netherlands, Austria, France, the Czech Republic, and single trees in England and Wales; with simHeaven also its OpenStreetMap hedges.
 - **Trees in towns** (England and Wales): off by default.
 - **Forests from** simHeaven or Global Forests v2, per continent – only if you have both.
