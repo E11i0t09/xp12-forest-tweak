@@ -5,7 +5,7 @@ Denser forests, smaller trees if you like, and real 3D hedges, tree rows and
 copses for X-Plane 12. Windows, macOS and Linux.
 The vegetation slider can never go above the density in the forest files
 (.for) - this tool changes those files, safely and reversibly.
-Dense (0.7) = about twice as many trees.
+Dense = about twice as many trees.
 
 Tested with X-Plane 12.4.x.
 
@@ -36,8 +36,8 @@ Keyboard menu: Start_ForestTweak_Console.bat.
 WHAT YOU CAN SET
 ----------------
 - Forest density (worldwide): Natural (1.5x trees), Dense (2x,
-  recommended), Very dense (2.8x) or your own value
-- Tree height: original, or 20 / 30 / 40 % smaller (30 % recommended)
+  recommended), Very dense (2.8x) or Custom
+- Tree height: Original, 20 / 30 / 40 % smaller (30 % recommended) or Custom
 - Hedges & Knicks: on/off, countries on a map. Official maps for Germany
   (11 of 16 states), Denmark, Netherlands, Austria, France, Czech Republic,
   single trees in England and Wales; with simHeaven also its OpenStreetMap hedges
